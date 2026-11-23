@@ -10,6 +10,7 @@ import { useUsage } from '../context/UsageContext';
 import { QuotaBadge } from '../components/QuotaBadge';
 import { MotionCard, staggerContainer, staggerItem } from '../motion';
 import viAvatar from '../assets/vi-3d.webp';
+import './WordDetail.css';
 
 export default function WordDetail() {
   const { id } = useParams();
@@ -150,65 +151,57 @@ export default function WordDetail() {
     }
   };
 
-  if (!word && !err) return <div className="content"><div className="loading">Đang tải chi tiết từ vựng...</div></div>;
+  if (!word && !err) {
+    return (
+      <div className="content">
+        <div className="loading">Đang tải chi tiết từ vựng...</div>
+      </div>
+    );
+  }
+
+  const topicLabel =
+    word?.topic && TOPIC_MAP[word.topic]
+      ? TOPIC_MAP[word.topic]
+      : word?.category
+      ? word.category.name
+      : null;
+
+  const wordLevel = word?.level || word?.cefrLevel || 'A1';
+  const grammarRel = word ? analyzeWordRelations(word.word, word.partOfSpeech) : null;
 
   return (
-    <div className="content" style={{ maxWidth: 1600 }}>
-      {/* Back button & Action Row */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: 16 }}>
-        <button
-          onClick={() => nav(-1)}
-          className="sub"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            background: 'none',
-            border: 'none',
-            color: 'var(--primary)',
-            fontSize: 15,
-            fontWeight: 800,
-            cursor: 'pointer',
-            padding: '4px 8px',
-          }}
-        >
-          ← Quay lại danh sách từ
+    <div className="content wd-container">
+      {/* Top Toolbar */}
+      <div className="wd-toolbar">
+        <button onClick={() => nav(-1)} className="wd-back-btn" title="Quay lại trang trước">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          Quay lại danh sách từ
         </button>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {word && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowReportModal(true)}
-                className="btn ghost sm"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: 'var(--muted)',
-                  border: '1px solid var(--border)',
-                  padding: '8px 14px',
-                  borderRadius: 999,
-                }}
-                title="Báo cáo lỗi nội dung (sai nghĩa, sai chính tả, lỗi phát âm...)"
-              >
-                <span>⚠️</span>
-                <span>Báo lỗi từ</span>
-              </button>
-              <button
-                onClick={toggleFav}
-                className={'heartbtn' + (isFav ? ' on' : '')}
-                style={{ width: 44, height: 44, borderRadius: '50%' }}
-                title={isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào từ yêu thích'}
-              >
-                <svg viewBox="0 0 24 24" className="ic"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-              </button>
-            </>
-          )}
-        </div>
+        {word && (
+          <div className="wd-toolbar-right">
+            <button
+              type="button"
+              onClick={() => setShowReportModal(true)}
+              className="wd-report-btn"
+              title="Báo cáo lỗi nội dung (sai nghĩa, sai chính tả, lỗi phát âm...)"
+            >
+              <span>⚠️</span>
+              <span>Báo lỗi từ</span>
+            </button>
+            <button
+              onClick={toggleFav}
+              className={`wd-fav-btn ${isFav ? 'active' : ''}`}
+              title={isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào từ yêu thích'}
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
 
       {err && !word && <div className="error">{err}</div>}
@@ -216,135 +209,238 @@ export default function WordDetail() {
 
       {word && (
         <>
-          {/* Word Hero Card matching word.html */}
-          <MotionCard className="wordhero" style={{ position: 'relative' }}>
-            <span className="pill level" style={{ position: 'absolute', top: 22, right: 26, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span>{word.level || 'A1'}</span>
-              {word.topic && TOPIC_MAP[word.topic] ? (
-                <>
-                  <span style={{ opacity: 0.5 }}>·</span>
-                  <span>{TOPIC_MAP[word.topic]}</span>
-                </>
-              ) : word.category ? (
-                <>
-                  <span style={{ opacity: 0.5 }}>·</span>
-                  <span>{word.category.name}</span>
-                </>
-              ) : null}
-            </span>
-            <div className="big">{word.word}</div>
-            <div style={{ fontSize: 18, color: 'var(--muted)', fontWeight: 700, marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <span>{word.pronunciation || ''}{word.partOfSpeech ? ` · ${formatPartOfSpeech(word.partOfSpeech)}` : ''}</span>
-              <button className="speakbtn" onClick={playAudio} title="Nghe phát âm chuẩn">
-                <svg viewBox="0 0 24 24" className="ic"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
-              </button>
+          {/* Main Hero Card */}
+          <MotionCard className="wd-hero-card">
+            <div className="wd-hero-top">
+              <div className="wd-word-group">
+                <div className="wd-word-title-row">
+                  <h1 className="wd-word-title">{word.word}</h1>
+                  <button className="wd-audio-btn" onClick={playAudio} title="Nghe phát âm chuẩn (US/UK)">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="wd-phonetic-row">
+                  {word.pronunciation && <span>{word.pronunciation}</span>}
+                  {word.partOfSpeech && (
+                    <span className="wd-pos-pill">
+                      {formatPartOfSpeech(word.partOfSpeech)}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Badges top-right */}
+              <div className="wd-badges-group">
+                <span className="wd-badge level">
+                  <span>CEFR</span> {wordLevel}
+                </span>
+                {topicLabel && (
+                  <span className="wd-badge topic">
+                    <span>📌</span> {topicLabel}
+                  </span>
+                )}
+                <span className="wd-badge oxford">
+                  <span>⭐</span> Oxford 3000
+                </span>
+              </div>
             </div>
-            <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--primary-dark)', marginTop: 12 }}>
-              {word.meaning || word.vietnameseMeaning}
+
+            {/* Meaning & Definition */}
+            <div className="wd-meaning-block">
+              <div className="wd-meaning-main">
+                {word.meaning || word.vietnameseMeaning}
+              </div>
+              {word.definition && word.definition !== word.meaning && word.definition !== word.vietnameseMeaning && (
+                <div className="wd-meaning-def">
+                  {word.definition}
+                </div>
+              )}
             </div>
+
+            {/* Example */}
             {word.example && (
-              <div className="ex" style={{ display: 'inline-block', fontStyle: 'italic', color: '#3D5875', fontWeight: 700, fontSize: 16, background: '#F4F9FD', borderRadius: 16, padding: '12px 20px', marginTop: 14 }}>
+              <div className="wd-example-box">
                 “{word.example}”
               </div>
             )}
+
+            {/* Grammar Alert (if any) */}
+            {grammarRel?.warningNote && (
+              <div className="wd-grammar-alert">
+                <span>💡</span>
+                <div>
+                  <strong>Ghi chú phân biệt ngữ pháp:</strong> {grammarRel.warningNote}
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons Row */}
+            <div className="wd-hero-actions">
+              <button className="wd-btn-primary" onClick={startLearn}>
+                <Icon n="bulb" s={18} />
+                Bắt đầu học từ này
+              </button>
+
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button className="wd-btn-ai" onClick={explain} disabled={loadingEx}>
+                  <Icon n="spark" s={18} />
+                  {loadingEx ? 'Vi đang phân tích...' : 'AI giải thích chuyên sâu'}
+                </button>
+                <QuotaBadge featureKey="explain" labelSuffix="lượt hôm nay" showOnlyWhenLow={true} />
+              </div>
+            </div>
           </MotionCard>
 
-          {/* 2 Columns */}
+          {/* 2-Column Grid */}
           <motion.div
-            className="cols2"
-            style={{ marginTop: 24 }}
+            className="wd-grid"
             variants={staggerContainer}
             initial="hidden"
             animate="visible"
           >
-            {/* Left Column Stack */}
-            <motion.div className="colstack" variants={staggerItem}>
-              <MotionCard className="card">
-                <h2><span className="dot"></span>Nghĩa &amp; cách dùng</h2>
-                {word.definition ? (
-                  <p className="mt8" style={{ fontWeight: 700, lineHeight: 1.65, color: '#33475C' }}>
-                    {word.definition}
-                  </p>
-                ) : (
-                  <p className="mt8" style={{ fontWeight: 700, lineHeight: 1.65, color: '#33475C' }}>
-                    {word.meaning || word.vietnameseMeaning}
-                  </p>
-                )}
-                {word.example && (
-                  <p className="mt8" style={{ fontWeight: 700, lineHeight: 1.65, color: '#33475C', fontStyle: 'italic' }}>
-                    “{word.example}”
-                  </p>
-                )}
-
-                {(() => {
-                  const rel = analyzeWordRelations(word.word, word.partOfSpeech);
-                  return rel.warningNote ? (
-                    <div style={{ marginTop: 14, background: 'var(--yellow-bg)', border: '1px solid #FCD34D', borderRadius: 12, padding: '12px 16px', fontSize: 13, color: '#92400E' }}>
-                      <div style={{ fontWeight: 800, marginBottom: 4 }}>💡 Ghi chú phân biệt ngữ pháp:</div>
-                      <div>{rel.warningNote}</div>
+            {/* Main Left Column (AI Explanation & Insight) */}
+            <motion.div className="wd-main-col" variants={staggerItem}>
+              {loadingEx ? (
+                <div className="wd-ai-loading-card">
+                  <img src={viAvatar} alt="Vi" className="wd-pulse-avatar" />
+                  <div>
+                    <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--ink, #0A2540)', margin: '0 0 6px' }}>
+                      Vi đang phân tích từ vựng cùng AI...
+                    </h3>
+                    <p style={{ fontSize: 14, color: 'var(--muted, #64748B)', margin: 0 }}>
+                      Đang trích xuất collocations, ngữ cảnh bài thi và mẹo nhớ cho "{word.word}"
+                    </p>
+                  </div>
+                </div>
+              ) : ex ? (
+                <AiExplanationBox explanation={ex.meaning} />
+              ) : (
+                <div className="wd-ai-invite-card">
+                  <div className="wd-ai-invite-header">
+                    <img src={viAvatar} alt="Mascot Vi" className="wd-ai-avatar" />
+                    <div className="wd-ai-speech">
+                      <b>Vi giải thích:</b> Từ “<b>{word.word}</b>” thuộc cấp độ <b>{wordLevel}</b>.
+                      Bạn có thể nhấn <b>AI giải thích chuyên sâu</b> để Vi phân tích ngữ cảnh bài thi IELTS/TOEIC, collocations phổ biến và mẹo nhớ lâu!
                     </div>
-                  ) : null;
-                })()}
-              </MotionCard>
-
-              {/* Coach Vi Card */}
-              <MotionCard className="card">
-                <div className="coach">
-                  <img src={viAvatar} alt="Vi" style={{ width: 54, height: 54, borderRadius: '50%', objectFit: 'cover' }} />
-                  <div className="bubble">
-                    <b>Vi giải thích:</b> Từ “<b>{word.word}</b>” thuộc cấp độ <b>{word.level || 'chuẩn'}</b>. Bạn có thể nhấn “AI giải thích thêm” để phân tích ngữ cảnh bài thi IELTS/TOEIC và các collocations thường gặp!
                   </div>
-                </div>
-                <div className="btn-row mt16" style={{ alignItems: 'flex-start' }}>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <button className="btn" onClick={explain} disabled={loadingEx} style={{ width: '100%' }}>
-                      <Icon n="spark" s={18} /> {loadingEx ? 'Vi đang phân tích...' : 'AI giải thích thêm'}
+
+                  <div className="wd-ai-features-grid">
+                    <div className="wd-ai-feature-pill">
+                      <span>💡</span>
+                      <span>Ví dụ theo ngữ cảnh thực tế</span>
+                    </div>
+                    <div className="wd-ai-feature-pill">
+                      <span>🔗</span>
+                      <span>Từ đồng nghĩa &amp; trái nghĩa</span>
+                    </div>
+                    <div className="wd-ai-feature-pill">
+                      <span>🎯</span>
+                      <span>Collocations &amp; Đề thi</span>
+                    </div>
+                    <div className="wd-ai-feature-pill">
+                      <span>⚠️</span>
+                      <span>Lỗi sai thường gặp</span>
+                    </div>
+                    <div className="wd-ai-feature-pill">
+                      <span>🧠</span>
+                      <span>Mẹo ghi nhớ siêu tốc</span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <button className="wd-btn-ai" onClick={explain} disabled={loadingEx}>
+                      <Icon n="spark" s={18} />
+                      Khám phá phân tích AI cùng Vi ✨
                     </button>
-                    <QuotaBadge featureKey="explain" labelSuffix="lượt hôm nay" showOnlyWhenLow={true} />
                   </div>
-                  <button className="btn green" onClick={startLearn} style={{ flex: 1 }}>
-                    <Icon n="bulb" s={18} /> Bắt đầu học từ này
-                  </button>
-                </div>
-              </MotionCard>
-
-              {ex && (
-                <div style={{ marginTop: 12 }}>
-                  <AiExplanationBox explanation={ex.meaning} />
                 </div>
               )}
             </motion.div>
 
-            {/* Right Column Stack */}
-            <motion.div className="colstack" variants={staggerItem}>
-              <MotionCard className="card">
-                <h2><span className="dot g"></span>Từ liên quan &amp; Ngữ cảnh</h2>
-                <div className="sub mt8" style={{ marginBottom: 7 }}>Loại từ</div>
-                <div className="chiprow">
-                  <span className="relchip">{formatPartOfSpeech(word.partOfSpeech || 'noun')}</span>
-                  {word.category && <span className="relchip">{word.category.name}</span>}
-                  <span className="relchip">CEFR {word.level || 'A1'}</span>
+            {/* Sidebar Right Column */}
+            <motion.div className="wd-side-col" variants={staggerItem}>
+              {/* Card 1: SRS Learning Progress */}
+              <div className="wd-side-card">
+                <div className="wd-side-card-head">
+                  <span style={{ fontSize: 16 }}>🔁</span>
+                  <span>Tiến trình ghi nhớ (SRS)</span>
                 </div>
-                <div className="sub mt16" style={{ marginBottom: 7 }}>Trạng thái từ vựng</div>
-                <div className="chiprow">
-                  <span className="relchip" style={{ background: isFav ? 'var(--red-bg)' : undefined, color: isFav ? 'var(--red-dark)' : undefined }}>
-                    {isFav ? 'Đã lưu yêu thích ♥' : 'Chưa lưu yêu thích'}
-                  </span>
-                  <span className="relchip" style={{ background: 'var(--green-bg)', color: 'var(--green-dark)' }}>
-                    Chuẩn Oxford 3000
-                  </span>
+                <div className="wd-side-list">
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Trạng thái ôn</span>
+                    <span className="wd-status-pill success">Đang học theo SRS</span>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Lần ôn tiếp theo</span>
+                    <span className="wd-side-val" style={{ color: '#059669' }}>Hôm nay</span>
+                  </div>
+                  <div className="wd-side-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+                    <span className="wd-side-label">Chu kỳ ngắt quãng</span>
+                    <div className="wd-srs-track" title="Khoảng cách lặp lại: 1, 3, 7, 14, 30 ngày">
+                      <span className="wd-srs-dot active">1</span>
+                      <span style={{ color: '#94A3B8', fontSize: 11 }}>→</span>
+                      <span className="wd-srs-dot">3</span>
+                      <span style={{ color: '#94A3B8', fontSize: 11 }}>→</span>
+                      <span className="wd-srs-dot">7</span>
+                      <span style={{ color: '#94A3B8', fontSize: 11 }}>→</span>
+                      <span className="wd-srs-dot">14</span>
+                      <span style={{ color: '#94A3B8', fontSize: 11 }}>→</span>
+                      <span className="wd-srs-dot">30d</span>
+                    </div>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Yêu thích</span>
+                    <button
+                      onClick={toggleFav}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <span className={`wd-status-pill ${isFav ? 'success' : 'neutral'}`}>
+                        {isFav ? 'Đã lưu ♥' : '+ Lưu vào kho'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              </MotionCard>
+              </div>
 
-              <MotionCard className="card">
-                <h2><span className="dot a"></span>Trạng thái học của bạn</h2>
-                <div className="mt8">
-                  <div className="kv"><span>Trạng thái</span>Đang ôn theo SRS</div>
-                  <div className="kv"><span>Cấp độ</span>CEFR {word.level || 'A1'}</div>
-                  <div className="kv"><span>Lần ôn tiếp theo</span>Hôm nay</div>
-                  <div className="kv"><span>Yêu thích</span>{isFav ? 'Đã lưu ♥' : 'Chưa lưu'}</div>
+              {/* Card 2: Word Classification & Details */}
+              <div className="wd-side-card">
+                <div className="wd-side-card-head">
+                  <span style={{ fontSize: 16 }}>🏷️</span>
+                  <span>Phân loại &amp; Ngữ cảnh</span>
                 </div>
-              </MotionCard>
+                <div className="wd-side-list">
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Cấp độ CEFR</span>
+                    <span className="wd-status-pill primary">CEFR {wordLevel}</span>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Chủ đề</span>
+                    <span className="wd-side-val">{topicLabel || 'Tổng quát'}</span>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Loại từ</span>
+                    <span className="wd-side-val">{formatPartOfSpeech(word.partOfSpeech || 'noun')}</span>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Bộ từ vựng</span>
+                    <span className="wd-side-val" style={{ color: '#7E22CE', fontWeight: 800 }}>Oxford 3000™</span>
+                  </div>
+                  <div className="wd-side-item">
+                    <span className="wd-side-label">Phát âm</span>
+                    <span className="wd-side-val" style={{ color: '#0284C7' }}>Audio chuẩn US/UK</span>
+                  </div>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         </>
