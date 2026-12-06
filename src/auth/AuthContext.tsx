@@ -51,6 +51,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshSubscription();
     }
     setLoading(false);
+
+    const onAuthExpired = () => {
+      setUser(null);
+      setSubscription(null);
+      try {
+        window.dispatchEvent(new Event('vocab_favorites_changed'));
+      } catch {}
+    };
+    window.addEventListener('vocab_auth_expired', onAuthExpired);
+    return () => window.removeEventListener('vocab_auth_expired', onAuthExpired);
   }, []);
 
   const refreshSubscription = async () => {

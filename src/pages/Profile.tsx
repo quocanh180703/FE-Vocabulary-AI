@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useUsage } from '../context/UsageContext';
-import { userApi, learnApi, paymentApi, errMsg } from '../api';
+import { userApi, learnApi, paymentApi, errMsg, isSubscriptionActive } from '../api';
 import type { User, LearningStats } from '../api';
 import { Icon } from '../components/icons';
 import { motion, AnimatePresence } from 'motion/react';
@@ -33,7 +33,14 @@ export default function Profile() {
   const [initiatingUpgrade, setInitiatingUpgrade] = useState<number | null>(null);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const [unsubNotice, setUnsubNotice] = useState<string | null>(null);
-  const isVipActive = Boolean(subscription && subscription.status === 'ACTIVE');
+  const isVipActive = isSubscriptionActive(subscription);
+
+  const formattedEndDate = (() => {
+    if (!subscription?.endDate) return null;
+    const d = new Date(subscription.endDate);
+    if (Number.isNaN(d.getTime())) return null;
+    return `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+  })();
 
   // Email Reminders Preferences State
   const [emailRemindersEnabled, setEmailRemindersEnabled] = useState<boolean>(() => {
@@ -498,6 +505,30 @@ export default function Profile() {
             </span>
           </div>
 
+          {/* If expired/cancelled previous subscription: show expiry notice */}
+          {!isVipActive && subscription && formattedEndDate && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: '#FEF2F2',
+                border: '1px solid #FECACA',
+                color: '#991B1B',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <span>⏳</span>
+              <span>
+                Gói <b>{subscription.packageName || 'Premium'}</b> đã {subscription.status === 'CANCELLED' ? 'hủy' : 'hết hạn'} vào lúc <b>{formattedEndDate}</b>.
+              </span>
+            </div>
+          )}
+
           {/* If Free user: display Daily AI Usage quota card */}
           {!isVipActive && (
             <div
@@ -572,6 +603,29 @@ export default function Profile() {
                   <div style={{ fontSize: 12.5, fontWeight: 500, color: '#78350f', marginTop: 2 }}>
                     Không giới hạn Chat AI, Luyện nói, Sửa ngữ pháp, Lộ trình học và toàn bộ 5.000+ từ Oxford B1–C1.
                   </div>
+                  {formattedEndDate && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: 'rgba(255, 255, 255, 0.72)',
+                        border: '1px solid rgba(217, 119, 6, 0.25)',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#92400e',
+                      }}
+                    >
+                      <span>📅</span>
+                      <span>
+                        Hạn sử dụng đến: <b>{formattedEndDate}</b>
+                        {typeof subscription?.remainingDays === 'number' && ` (còn ${subscription.remainingDays} ngày)`}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

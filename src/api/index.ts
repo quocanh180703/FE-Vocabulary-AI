@@ -2042,6 +2042,13 @@ export interface SubscriptionStatus {
   endDate?: string;
 }
 
+export function isSubscriptionActive(sub?: SubscriptionStatus | null): boolean {
+  if (!sub || sub.status !== 'ACTIVE') return false;
+  if (!sub.endDate) return true;
+  const endTime = new Date(sub.endDate).getTime();
+  return Number.isNaN(endTime) ? true : endTime > Date.now();
+}
+
 export interface FeatureQuota {
   limit: number | null;
   used: number;

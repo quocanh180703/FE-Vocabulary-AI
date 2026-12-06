@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate, useLocation, useOutlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { wordApi, learnApi } from '../api';
+import { wordApi, learnApi, isSubscriptionActive } from '../api';
 import { Icon, Mascot } from './icons';
 import { NotificationBell } from './NotificationBell';
 import { motion, AnimatePresence } from 'motion/react';
@@ -290,7 +290,7 @@ export function Layout() {
             </div>
 
             {/* User Membership Status Pill */}
-            {subscription?.status === 'ACTIVE' ? (
+            {isSubscriptionActive(subscription) ? (
               <button
                 type="button"
                 className="statpill"

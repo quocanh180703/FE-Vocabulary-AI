@@ -27,6 +27,25 @@ api.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
 
 let refreshing: Promise<string> | null = null;
 
+function clearAuthAndRedirectToLanding() {
+  localStorage.removeItem('vocab_access');
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('vocabularyai_token');
+  localStorage.removeItem('vocab_refresh');
+  localStorage.removeItem('refresh_token');
+  localStorage.removeItem('vocab_user');
+  localStorage.removeItem('vocab_favs');
+  localStorage.removeItem('vocab_fav_items');
+  try {
+    window.dispatchEvent(new Event('vocab_auth_expired'));
+  } catch {}
+  const target = IS_DEMO ? '/#/' : '/';
+  const currentPath = IS_DEMO ? window.location.hash : window.location.pathname;
+  if (currentPath !== '/' && currentPath !== '#/' && currentPath !== '/landing' && currentPath !== '#/landing') {
+    window.location.href = target;
+  }
+}
+
 api.interceptors.response.use(
   (r) => {
     // BE bọc mọi response thành công trong ApiResponse {success, message, data, timestamp}
@@ -38,11 +57,17 @@ api.interceptors.response.use(
     return r;
   },
   async (err: AxiosError) => {
-    const orig = err.config as InternalAxiosRequestConfig & { _retried?: boolean };
+    const orig = err.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
     const refresh = getRefresh();
     const isAuthErr = err.response?.status === 401 || err.response?.status === 403;
+    const reqUrl = orig?.url || '';
+    const isAuthEndpoint =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/refresh') ||
+      reqUrl.includes('/auth/google') ||
+      reqUrl.includes('/auth/logout');
 
-    if (isAuthErr && !orig._retried && refresh) {
+    if (isAuthErr && !isAuthEndpoint && orig && !orig._retried && refresh) {
       orig._retried = true;
       try {
         refreshing = refreshing || api.post('/auth/refresh', { refreshToken: refresh })
@@ -65,17 +90,10 @@ api.interceptors.response.use(
         orig.headers.Authorization = `Bearer ${token}`;
         return api(orig);
       } catch {
-        localStorage.removeItem('vocab_access');
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('vocab_refresh');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('vocab_user');
-        window.location.href = IS_DEMO ? '/#/login' : '/login';
+        clearAuthAndRedirectToLanding();
       }
-    } else if (isAuthErr && !refresh && err.response?.status === 401) {
-      localStorage.removeItem('vocab_access');
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('vocab_user');
+    } else if (err.response?.status === 401 && !isAuthEndpoint && (!refresh || orig?._retried)) {
+      clearAuthAndRedirectToLanding();
     }
 
     if (err.response?.status === 429) {

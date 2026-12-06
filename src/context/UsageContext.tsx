@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { paymentApi } from '../api';
+import { paymentApi, isSubscriptionActive } from '../api';
 import type { SubscriptionUsageResponse } from '../api';
 import { useAuth } from '../auth/AuthContext';
 
@@ -63,7 +63,7 @@ export function UsageProvider({ children }: { children: ReactNode }) {
   const isVip = Boolean(
     usage?.isVip ||
     user?.role === 'ADMIN' ||
-    subscription?.status === 'ACTIVE'
+    isSubscriptionActive(subscription)
   );
 
   const isAtLeastHalfFreeUsage = useMemo(() => {
@@ -104,7 +104,7 @@ export function UsageProvider({ children }: { children: ReactNode }) {
       }
     } catch {
       // Fallback: if not loaded, use defaults with role check
-      if (user?.role === 'ADMIN' || subscription?.status === 'ACTIVE') {
+      if (user?.role === 'ADMIN' || isSubscriptionActive(subscription)) {
         setUsage({
           isVip: true,
           isFreeUsageAtLeastHalf: false,

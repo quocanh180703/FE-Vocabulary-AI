@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { learnApi, wordApi, placementApi, errMsg, daysOverdue } from '../api';
+import { learnApi, wordApi, placementApi, personalizedApi, errMsg, daysOverdue } from '../api';
 import type { ProgressItem, LearningStats, Word } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Icon } from '../components/icons';
@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<LearningStats | null>(null);
   const [exploreWords, setExploreWords] = useState<Word[]>([]);
+  const [currentLevel, setCurrentLevel] = useState<string>('B1');
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [placementCompleted, setPlacementCompleted] = useState<boolean>(true);
   const [err, setErr] = useState('');
@@ -52,12 +53,34 @@ export default function Dashboard() {
     })
     .catch(() => {});
 
-  // Load sample explore words for right column
-  wordApi.list({ page: 0, size: 3, level: 'B2' })
-    .then(({ data }) => {
-      if (data?.content?.length) setExploreWords(data.content.slice(0, 3));
-    })
-    .catch(() => {});
+    const loadExploreByLevel = (lvl: string) => {
+      const normalized = /^(A1|A2|B1|B2|C1|C2)$/i.test(lvl) ? lvl.toUpperCase() : 'B1';
+      setCurrentLevel(normalized);
+      wordApi.list({ page: 0, size: 3, level: normalized })
+        .then(({ data }) => {
+          if (data?.content?.length) {
+            setExploreWords(data.content.slice(0, 3));
+          } else if (normalized === 'C2') {
+            return wordApi.list({ page: 0, size: 3, level: 'C1' }).then((res) => {
+              if (res.data?.content?.length) setExploreWords(res.data.content.slice(0, 3));
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    const loadCurrentLevelAndExplore = () => {
+      Promise.allSettled([placementApi.getStatus(), personalizedApi.level()])
+        .then(([placementRes, levelRes]) => {
+          const placementData = placementRes.status === 'fulfilled' ? placementRes.value.data : null;
+          if (placementData) setPlacementCompleted(!!placementData.completed);
+
+          const estimatedLvl = levelRes.status === 'fulfilled' ? levelRes.value.data : '';
+          const placementLvl = placementData?.placementLevel || '';
+          const resolvedLevel = (estimatedLvl || placementLvl || 'B1').trim().toUpperCase();
+          loadExploreByLevel(resolvedLevel);
+        });
+    };
 
     const loadFavs = (e?: Event) => {
       const ce = e as CustomEvent;
@@ -85,14 +108,11 @@ export default function Dashboard() {
     loadFavs();
     window.addEventListener('vocab_favorites_changed', loadFavs);
 
-    placementApi.getStatus()
-      .then(({ data }) => {
-        setPlacementCompleted(!!data?.completed);
-      })
-      .catch(() => {});
+    loadCurrentLevelAndExplore();
 
     const onPlacementUpdated = () => {
       setPlacementCompleted(true);
+      loadCurrentLevelAndExplore();
     };
     window.addEventListener('vocab_placement_updated', onPlacementUpdated);
 
@@ -429,7 +449,7 @@ export default function Dashboard() {
           <MotionCard>
             <div className="row">
               <h2><span className="dot a"></span>Khám phá từ mới</h2>
-              <span className="pill">Cấp B2</span>
+              <span className="pill">Cấp {currentLevel}</span>
             </div>
             <div className="mt8">
               {(exploreWords.length > 0 ? exploreWords : [
@@ -459,7 +479,7 @@ export default function Dashboard() {
                       </div>
                       <div className="m">{w.meaning || w.vietnameseMeaning}</div>
                     </div>
-                    <span className="pill level">{w.level || 'B2'}</span>
+                    <span className="pill level">{w.level || currentLevel}</span>
                     <button
                       className={'heartbtn' + (isSaved ? ' on' : '')}
                       onClick={(e) => toggleFav(w, e)}
