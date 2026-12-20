@@ -34,6 +34,7 @@ export default function Profile() {
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const [unsubNotice, setUnsubNotice] = useState<string | null>(null);
   const isVipActive = isSubscriptionActive(subscription);
+  const hasPreviousSubscription = Boolean(subscription && (subscription.subscriptionId || subscription.endDate));
 
   const formattedEndDate = (() => {
     if (!subscription?.endDate) return null;
@@ -501,7 +502,7 @@ export default function Profile() {
               Gói dịch vụ
             </h2>
             <span className={isVipActive ? 'pill greensoft' : 'pill level'}>
-              Đang dùng: {isVipActive ? (subscription?.packageName || 'Premium') : 'Miễn phí'}
+              Đang dùng: {isVipActive ? (subscription?.packageName || 'PRO') : 'Miễn phí'}
             </span>
           </div>
 
@@ -681,11 +682,32 @@ export default function Profile() {
             <button
               type="button"
               className="btn block mt16"
-              disabled={initiatingUpgrade !== null}
-              onClick={() => handleUpgrade(1)}
+              disabled={initiatingUpgrade !== null || isVipActive}
+              onClick={() => !isVipActive && handleUpgrade(1)}
+              title={isVipActive ? 'Gói PRO hiện tại vẫn còn hạn sử dụng' : 'Thanh toán qua PayOS'}
+              style={
+                isVipActive
+                  ? {
+                    background: '#CBD5E1',
+                    color: '#475569',
+                    boxShadow: 'none',
+                    cursor: 'not-allowed',
+                    opacity: 0.9,
+                  }
+                  : undefined
+              }
             >
-              {initiatingUpgrade === 1 ? 'Đang kết nối PayOS...' : isVipActive ? 'Gia hạn thêm gói PRO' : 'Nâng cấp qua PayOS'}
+              {initiatingUpgrade === 1
+                ? 'Đang kết nối PayOS...'
+                : isVipActive || hasPreviousSubscription
+                  ? 'Gia hạn thêm gói PRO'
+                  : 'Mua gói PRO'}
             </button>
+            {isVipActive && (
+              <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: '#64748B', fontWeight: 600 }}>
+                Nút gia hạn sẽ mở khóa sau khi gói PRO hiện tại hết hạn.
+              </div>
+            )}
           </div>
 
           {upgradeNotice && <div className="error mt8">{upgradeNotice}</div>}

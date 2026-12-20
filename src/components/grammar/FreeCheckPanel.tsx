@@ -39,25 +39,39 @@ export default function FreeCheckPanel() {
   };
 
   return (
-    <div className="cols2" style={{ alignItems: 'start' }}>
-      {/* Left Column: Input */}
-      <MotionCard className="card">
-        <h2>
-          <span className="dot" />
-          Câu của bạn
-        </h2>
+    <>
+      <style>{`
+        .free-check-grid {
+          display: grid;
+          grid-template-columns: minmax(300px, 0.82fr) minmax(420px, 1.38fr);
+          gap: 20px;
+          align-items: start;
+        }
+        @media (max-width: 900px) {
+          .free-check-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
+      <div className="free-check-grid">
+        {/* Left Column: Input */}
+        <MotionCard className="card" style={{ position: 'sticky', top: 16 }}>
+          <h2>
+            <span className="dot" />
+            Câu của bạn
+          </h2>
 
-        <textarea
-          className="input mt16"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Nhập hoặc dán câu tiếng Anh vào đây, ví dụ: I go to school yesterday and meet my friend..."
-          style={{
-            minHeight: 160,
-            fontSize: 15,
-            lineHeight: 1.6,
-          }}
-        />
+          <textarea
+            className="input mt16"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Nhập hoặc dán câu tiếng Anh vào đây, ví dụ: I go to school yesterday and meet my friend..."
+            style={{
+              minHeight: 115,
+              fontSize: 14.5,
+              lineHeight: 1.55,
+            }}
+          />
 
         <div style={{ marginTop: 12 }}>
           <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
@@ -135,6 +149,7 @@ export default function FreeCheckPanel() {
         {res && <ResultPanel res={res} />}
       </div>
     </div>
+    </>
   );
 }
 

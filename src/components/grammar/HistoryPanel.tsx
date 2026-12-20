@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { aiApi, type GrammarHistoryItem, type GrammarHistoryDetail, type GrammarResp } from '../../api';
 import { MotionCard, AnimatedCounter, staggerContainer, staggerItem } from '../../motion';
@@ -51,10 +52,15 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
     try {
       const modeParam = f === 'ALL' ? undefined : f;
       const res = await aiApi.getGrammarHistory({ mode: modeParam, page: p, size: pageSize });
-      if (res && res.data) {
-        setItems(res.data.content || []);
-        setTotalPages(res.data.totalPages || 0);
-        setTotalElements(res.data.totalElements || 0);
+      const pageData = res?.data ?? res;
+      if (pageData && Array.isArray(pageData.content)) {
+        setItems(pageData.content);
+        setTotalPages(pageData.totalPages || 0);
+        setTotalElements(pageData.totalElements || 0);
+      } else {
+        setItems([]);
+        setTotalPages(0);
+        setTotalElements(0);
       }
     } catch (e) {
       console.error('Failed to load grammar history', e);
@@ -67,6 +73,15 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
     loadHistory(filter, page);
   }, [filter, page]);
 
+  useEffect(() => {
+    if (!selectedItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedItem]);
+
   const handleFilterChange = (newFilter: FilterMode) => {
     setFilter(newFilter);
     setPage(0);
@@ -75,8 +90,9 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
   const handleViewDetail = async (id: number) => {
     try {
       const res = await aiApi.getGrammarHistoryDetail(id);
-      if (res && res.data) {
-        setSelectedItem(res.data);
+      const detail = res?.data ?? res;
+      if (detail && detail.id) {
+        setSelectedItem(detail);
       }
     } catch (e) {
       console.error('Failed to get history detail', e);
@@ -107,7 +123,25 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
 
   if (selectedItem?.resultJson) {
     try {
-      parsedResult = JSON.parse(selectedItem.resultJson);
+      const raw = JSON.parse(selectedItem.resultJson);
+      const rawErrors = Array.isArray(raw?.errors) ? raw.errors : [];
+      const fallbackScore =
+        typeof raw?.score === 'number'
+          ? raw.score
+          : typeof selectedItem.score === 'number'
+          ? selectedItem.score
+          : Math.max(0, 100 - rawErrors.length * 15);
+      parsedResult = {
+        ...raw,
+        originalText: raw?.originalText || selectedItem.inputText || '',
+        correctedText: raw?.correctedText || selectedItem.inputText || '',
+        score: fallbackScore,
+        errors: rawErrors.map((err: any) => ({
+          ...err,
+          message: err?.message || err?.explanation || 'Lỗi ngữ pháp',
+          suggestion: err?.suggestion || '',
+        })),
+      };
       if (selectedItem.contextJson) {
         parsedContext = JSON.parse(selectedItem.contextJson);
       }
@@ -200,127 +234,169 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
         </div>
       </MotionCard>
 
-      {/* 2. Detail Modal Overlay if item is selected */}
-      <AnimatePresence>
-        {selectedItem && (
-          <div
-            style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: 'rgba(15, 23, 42, 0.55)',
-              zIndex: 1000,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 20,
-              backdropFilter: 'blur(3px)',
-            }}
-            onClick={() => setSelectedItem(null)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                background: '#fff',
-                borderRadius: 18,
-                maxWidth: 900,
-                width: '100%',
-                maxHeight: '90vh',
-                overflowY: 'auto',
-                boxShadow: '0 20px 45px rgba(0, 0, 0, 0.25)',
-                padding: '24px 28px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 16,
-              }}
-            >
-              {/* Modal Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--line)', paddingBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {getModeBadge(selectedItem.mode)}
-                  <h3 style={{ fontSize: 18, margin: 0, fontWeight: 800 }}>
-                    {selectedItem.mode === 'TOPIC' && `Chủ đề: ${selectedItem.label || 'Không tên'}`}
-                    {selectedItem.mode === 'TRANSLATION' && `Từ mục tiêu: ${selectedItem.label || 'Luyện dịch'}`}
-                    {selectedItem.mode === 'FREE' && 'Bài viết tự do'}
-                  </h3>
-                  <span className="sub" style={{ fontSize: 12 }}>
-                    · {formatTimeAgo(selectedItem.createdAt)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  onClick={() => setSelectedItem(null)}
-                  style={{ borderRadius: 8, padding: '4px 10px' }}
+      {/* 2. Detail Modal Overlay rendered via Portal to cover entire viewport (including topbar & sidebar) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {selectedItem && (
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  zIndex: 9999,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '24px 20px',
+                  backdropFilter: 'blur(6px)',
+                }}
+                onClick={() => setSelectedItem(null)}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    background: '#FFFFFF',
+                    borderRadius: 22,
+                    maxWidth: 1020,
+                    width: '100%',
+                    maxHeight: '90vh',
+                    boxShadow: '0 25px 60px rgba(15, 23, 42, 0.35)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                  }}
                 >
-                  ✕ Đóng
-                </button>
-              </div>
-
-              {/* Context if available */}
-              {selectedItem.mode === 'TRANSLATION' && parsedContext?.viPrompt && (
-                <div style={{ padding: '12px 16px', background: '#F8FAFC', borderRadius: 10, border: '1px solid var(--line)' }}>
-                  <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
-                    Đề bài tiếng Việt gốc:
-                  </span>
-                  <div style={{ fontWeight: 700, color: 'var(--ink)', marginTop: 4, fontSize: 14.5 }}>
-                    {parsedContext.viPrompt}
-                  </div>
-                </div>
-              )}
-
-              {selectedItem.mode === 'TOPIC' && parsedContext?.suggestedWords && (
-                <div style={{ padding: '12px 16px', background: '#F8FAFC', borderRadius: 10, border: '1px solid var(--line)' }}>
-                  <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
-                    Bộ từ gợi ý của đề:
-                  </span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                    {parsedContext.suggestedWords.map((sw: string, idx: number) => (
-                      <span key={idx} className="pill" style={{ background: '#E2E8F0', color: '#334155', fontWeight: 700 }}>
-                        {sw}
+                  {/* Sticky Modal Header */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '16px 26px',
+                      borderBottom: '1px solid #E2E8F0',
+                      background: '#FFFFFF',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
+                      {getModeBadge(selectedItem.mode)}
+                      <h3 style={{ fontSize: 18, margin: 0, fontWeight: 800, color: 'var(--ink)' }}>
+                        {selectedItem.mode === 'TOPIC' && `Chủ đề: ${selectedItem.label || 'Không tên'}`}
+                        {selectedItem.mode === 'TRANSLATION' && `Từ mục tiêu: ${selectedItem.label || 'Luyện dịch'}`}
+                        {selectedItem.mode === 'FREE' && 'Bài viết tự do'}
+                      </h3>
+                      <span className="sub" style={{ fontSize: 12.5 }}>
+                        · {formatTimeAgo(selectedItem.createdAt)}
                       </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Render Result via ResultPanel */}
-              {parsedResult ? (
-                <ResultPanel
-                  res={parsedResult}
-                  outlineReport={detailOutlineReport}
-                  translationVerdict={detailVerdict}
-                  extraActions={
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        onClick={() => {
-                          setSelectedItem(null);
-                          handleReplayClick(selectedItem);
-                        }}
-                        style={{ fontWeight: 800 }}
-                      >
-                        🔄 Làm lại bài này
-                      </button>
                     </div>
-                  }
-                />
-              ) : (
-                <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)' }}>
-                  Không tìm thấy chi tiết kết quả đánh giá.
-                </div>
-              )}
-            </motion.div>
-          </div>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => setSelectedItem(null)}
+                      style={{ borderRadius: 10, padding: '6px 14px', fontWeight: 700, flexShrink: 0 }}
+                    >
+                      ✕ Đóng
+                    </button>
+                  </div>
+
+                  {/* Scrollable Modal Body */}
+                  <div
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      padding: '20px 26px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 16,
+                      background: '#F8FAFC',
+                    }}
+                  >
+                    {/* Context if available */}
+                    {selectedItem.mode === 'TRANSLATION' && parsedContext?.viPrompt && (
+                      <div style={{ padding: '12px 16px', background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0' }}>
+                        <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
+                          Đề bài tiếng Việt gốc:
+                        </span>
+                        <div style={{ fontWeight: 700, color: 'var(--ink)', marginTop: 4, fontSize: 14.5 }}>
+                          {parsedContext.viPrompt}
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedItem.mode === 'TOPIC' && parsedContext?.suggestedWords && (
+                      <div style={{ padding: '12px 16px', background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0' }}>
+                        <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase' }}>
+                          Bộ từ gợi ý của đề:
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                          {parsedContext.suggestedWords.map((sw: string, idx: number) => (
+                            <span key={idx} className="pill" style={{ background: '#F1F5F9', color: '#334155', fontWeight: 700 }}>
+                              {sw}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Render Result via ResultPanel */}
+                    {parsedResult ? (
+                      <ResultPanel
+                        res={parsedResult}
+                        outlineReport={detailOutlineReport}
+                        translationVerdict={detailVerdict}
+                      />
+                    ) : (
+                      <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)' }}>
+                        Không tìm thấy chi tiết kết quả đánh giá.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sticky Modal Footer */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-end',
+                      gap: 10,
+                      padding: '14px 26px',
+                      borderTop: '1px solid #E2E8F0',
+                      background: '#FFFFFF',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => setSelectedItem(null)}
+                      style={{ fontWeight: 700, padding: '8px 18px', borderRadius: 10 }}
+                    >
+                      Đóng
+                    </button>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => {
+                        setSelectedItem(null);
+                        handleReplayClick(selectedItem);
+                      }}
+                      style={{ fontWeight: 800, padding: '8px 20px', borderRadius: 10 }}
+                    >
+                      🔄 Làm lại bài này
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* 3. List of History Items */}
       {loading ? (
@@ -426,8 +502,9 @@ export default function HistoryPanel({ onReplay, onGoToTopics }: HistoryPanelPro
                     if (!onReplay) return;
                     try {
                       const res = await aiApi.getGrammarHistoryDetail(item.id);
-                      if (res?.data) {
-                        handleReplayClick(res.data);
+                      const detail = res?.data ?? res;
+                      if (detail && detail.id) {
+                        handleReplayClick(detail);
                       }
                     } catch {}
                   }}

@@ -16,7 +16,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useUsage } from '../context/UsageContext';
 import { QuotaBadge } from '../components/QuotaBadge';
 import { motion, AnimatePresence } from 'motion/react';
-import { AnimatedCounter, MotionCard } from '../motion';
+import { AnimatedCounter, AnimatedProgressBar, MotionCard } from '../motion';
 
 interface SavedRoadmapData {
   analyzedAt: string;
@@ -814,138 +814,268 @@ export default function Roadmap() {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="cols2" style={{ alignItems: 'start' }}>
-                  {/* Daily Practice */}
-                  <MotionCard>
-                    <div className="row" style={{ alignItems: 'center' }}>
-                      <h2>
-                        <span className="dot" style={{ background: 'var(--primary)' }} />
-                        Bài tập hôm nay {daily?.totalDurationMinutes ? `(${daily.totalDurationMinutes} phút)` : ''}
-                      </h2>
-                      {activities.length > 0 && (
-                        <span className="pill" style={{ background: 'var(--tint-blue)', color: 'var(--primary)' }}>
-                          {completedActs.size}/{activities.length} hoàn thành
-                        </span>
-                      )}
-                    </div>
-
-                    {activities.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '36px 16px' }}>
-                        <div style={{ fontSize: 36, marginBottom: 10 }}>📋</div>
-                        <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>Chưa có nhiệm vụ hôm nay</h3>
-                        <p className="sub" style={{ maxWidth: 360, margin: '0 auto 18px', fontSize: 13.5 }}>
-                          Chạy phân tích để AI tạo kế hoạch và nhiệm vụ cho bạn.
-                        </p>
-                        <button
-                          className="btn primary sm"
-                          onClick={startAnalysis}
-                          disabled={isAnalyzing}
-                          style={{ fontWeight: 700, padding: '10px 20px', borderRadius: 10 }}
-                        >
-                          <Icon n="spark" s={15} /> Chạy phân tích AI
-                        </button>
-                        <div className="sub mt8" style={{ fontSize: 11.5, color: 'var(--text-sub)' }}>
-                          ⚡ Thao tác này tốn 1 lượt tạo lộ trình
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        {daily?.motivationalTip && (
-                          <div className="sub mt8" style={{ fontStyle: 'italic', color: 'var(--text-sub)' }}>
-                            "{daily.motivationalTip}"
-                          </div>
+                <div className="cols2" style={{ alignItems: 'start', gap: 20 }}>
+                  {/* Left Column: Daily Practice + Weekly Focus / Quick Actions */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                    <MotionCard>
+                      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <h2 style={{ margin: 0 }}>
+                          <span className="dot" style={{ background: 'var(--primary)' }} />
+                          Bài tập hôm nay {daily?.totalDurationMinutes ? `(${daily.totalDurationMinutes} phút)` : ''}
+                        </h2>
+                        {activities.length > 0 && (
+                          <span
+                            className="pill"
+                            style={{
+                              background: completedActs.size === activities.length ? '#DCFCE7' : 'var(--tint-blue)',
+                              color: completedActs.size === activities.length ? '#15803D' : 'var(--primary)',
+                              fontWeight: 800,
+                            }}
+                          >
+                            {completedActs.size}/{activities.length} hoàn thành
+                          </span>
                         )}
+                      </div>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16 }}>
-                          {activities.map((act, idx) => {
-                            const isDone = completedActs.has(act.id || idx);
-                            return (
-                              <div
-                                key={act.id || idx}
-                                style={{
-                                  border: '1px solid var(--border)',
-                                  borderRadius: 12,
-                                  padding: 16,
-                                  background: isDone ? 'var(--bg-tag, #f8fafc)' : 'var(--bg-card, #fff)',
-                                  opacity: isDone ? 0.75 : 1,
-                                  transition: 'all 0.2s',
-                                }}
-                              >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-                                  <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                                    <input
-                                      type="checkbox"
-                                      checked={isDone}
-                                      onChange={() => toggleActivity(act, idx)}
-                                      style={{ width: 18, height: 18, marginTop: 3, cursor: 'pointer', accentColor: 'var(--primary)' }}
-                                      id={`act-${idx}`}
-                                    />
-                                    <div>
-                                      <label
-                                        htmlFor={`act-${idx}`}
+                      {activities.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '36px 16px' }}>
+                          <div style={{ fontSize: 36, marginBottom: 10 }}>📋</div>
+                          <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>Chưa có nhiệm vụ hôm nay</h3>
+                          <p className="sub" style={{ maxWidth: 360, margin: '0 auto 18px', fontSize: 13.5 }}>
+                            Chạy phân tích để AI tạo kế hoạch và nhiệm vụ cho bạn.
+                          </p>
+                          <button
+                            className="btn primary sm"
+                            onClick={startAnalysis}
+                            disabled={isAnalyzing}
+                            style={{ fontWeight: 700, padding: '10px 20px', borderRadius: 10 }}
+                          >
+                            <Icon n="spark" s={15} /> Chạy phân tích AI
+                          </button>
+                          <div className="sub mt8" style={{ fontSize: 11.5, color: 'var(--text-sub)' }}>
+                            ⚡ Thao tác này tốn 1 lượt tạo lộ trình
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {/* Completion progress bar */}
+                          <div style={{ marginTop: 14 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: '#64748B', marginBottom: 6 }}>
+                              <span>Tiến độ hôm nay</span>
+                              <span style={{ color: 'var(--primary)' }}>
+                                {Math.round((completedActs.size / Math.max(1, activities.length)) * 100)}%
+                              </span>
+                            </div>
+                            <AnimatedProgressBar
+                              value={Math.round((completedActs.size / Math.max(1, activities.length)) * 100)}
+                              color={completedActs.size === activities.length ? '#10B981' : '#2563EB'}
+                              height={7}
+                            />
+                          </div>
+
+                          {daily?.motivationalTip && (
+                            <div
+                              style={{
+                                marginTop: 14,
+                                padding: '10px 14px',
+                                borderRadius: 12,
+                                background: '#F8FAFC',
+                                border: '1px solid #E2E8F0',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                fontSize: 13,
+                                color: '#475569',
+                                fontStyle: 'italic',
+                              }}
+                            >
+                              <span style={{ fontSize: 16, flexShrink: 0 }}>✨</span>
+                              <span>“{daily.motivationalTip}”</span>
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16 }}>
+                            {activities.map((act, idx) => {
+                              const isDone = completedActs.has(act.id || idx);
+                              const typeInfo = (() => {
+                                switch ((act.activityType || '').toUpperCase()) {
+                                  case 'VOCABULARY':
+                                    return { label: 'Từ vựng', bg: '#EFF6FF', color: '#1D4ED8', route: '/review', cta: 'Vào Ôn tập →' };
+                                  case 'QUIZ':
+                                    return { label: 'Trắc nghiệm', bg: '#FEF3C7', color: '#B45309', route: '/quiz', cta: 'Làm Quiz →' };
+                                  case 'SPEAKING':
+                                    return { label: 'Luyện nói', bg: '#F3E8FF', color: '#7E22CE', route: '/speaking', cta: 'Luyện nói →' };
+                                  case 'GRAMMAR':
+                                    return { label: 'Ngữ pháp', bg: '#ECFDF5', color: '#047857', route: '/grammar', cta: 'Sửa ngữ pháp →' };
+                                  case 'LISTENING':
+                                    return { label: 'Luyện nghe', bg: '#E0F2FE', color: '#0369A1', route: '/listening', cta: 'Luyện nghe →' };
+                                  default:
+                                    return { label: 'Thực hành', bg: '#F1F5F9', color: '#334155', route: '/review', cta: 'Bắt đầu học →' };
+                                }
+                              })();
+
+                              return (
+                                <div
+                                  key={act.id || idx}
+                                  style={{
+                                    border: isDone ? '1px solid #BBF7D0' : '1.5px solid #E2E8F0',
+                                    borderRadius: 14,
+                                    padding: '14px 16px',
+                                    background: isDone ? '#F0FDF4' : '#FFFFFF',
+                                    transition: 'all 0.2s',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                                    <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+                                      <input
+                                        type="checkbox"
+                                        checked={isDone}
+                                        onChange={() => toggleActivity(act, idx)}
+                                        style={{ width: 18, height: 18, marginTop: 3, cursor: 'pointer', accentColor: 'var(--primary)', flexShrink: 0 }}
+                                        id={`act-${idx}`}
+                                      />
+                                      <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                                          <span
+                                            style={{
+                                              fontSize: 11,
+                                              fontWeight: 800,
+                                              padding: '2px 8px',
+                                              borderRadius: 999,
+                                              background: typeInfo.bg,
+                                              color: typeInfo.color,
+                                            }}
+                                          >
+                                            {typeInfo.label}
+                                          </span>
+                                          {act.isPriority && (
+                                            <span className="pill warn" style={{ fontSize: 11, padding: '2px 8px' }}>
+                                              Ưu tiên
+                                            </span>
+                                          )}
+                                        </div>
+                                        <label
+                                          htmlFor={`act-${idx}`}
+                                          style={{
+                                            display: 'block',
+                                            fontWeight: 700,
+                                            fontSize: 15,
+                                            cursor: 'pointer',
+                                            textDecoration: isDone ? 'line-through' : 'none',
+                                            color: isDone ? '#64748B' : 'var(--ink)',
+                                          }}
+                                        >
+                                          {act.activityTitle}
+                                        </label>
+                                        {act.description && (
+                                          <div className="sub" style={{ fontSize: 13, marginTop: 4, lineHeight: 1.5 }}>
+                                            {act.description}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {act.durationMinutes && (
+                                      <span
                                         style={{
+                                          fontSize: 12,
                                           fontWeight: 700,
-                                          fontSize: 15,
-                                          cursor: 'pointer',
-                                          textDecoration: isDone ? 'line-through' : 'none',
-                                          color: isDone ? 'var(--text-sub)' : 'var(--text-main)',
+                                          padding: '4px 10px',
+                                          borderRadius: 999,
+                                          background: '#F1F5F9',
+                                          color: '#475569',
+                                          whiteSpace: 'nowrap',
+                                          flexShrink: 0,
                                         }}
                                       >
-                                        {act.activityTitle}
-                                      </label>
-                                      {act.description && (
-                                        <div className="sub mt8" style={{ fontSize: 13 }}>
-                                          {act.description}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                                    {act.durationMinutes && (
-                                      <span className="sub" style={{ fontSize: 12, fontWeight: 600 }}>
                                         ⏱️ {act.durationMinutes}p
                                       </span>
                                     )}
-                                    {act.isPriority && (
-                                      <span className="pill warn" style={{ fontSize: 11, padding: '2px 8px' }}>
-                                        Ưu tiên
-                                      </span>
-                                    )}
+                                  </div>
+
+                                  <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+                                    <button
+                                      type="button"
+                                      className="btn ghost sm"
+                                      onClick={() => nav(typeInfo.route)}
+                                      style={{ fontWeight: 700, borderRadius: 9, padding: '6px 14px', fontSize: 13 }}
+                                    >
+                                      {typeInfo.cta}
+                                    </button>
                                   </div>
                                 </div>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </MotionCard>
 
-                                <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                                  {act.activityType === 'VOCABULARY' && (
-                                    <button className="btn ghost sm" onClick={() => nav('/review')}>
-                                      Vào Ôn tập →
-                                    </button>
-                                  )}
-                                  {act.activityType === 'QUIZ' && (
-                                    <button className="btn ghost sm" onClick={() => nav('/quiz')}>
-                                      Làm Quiz →
-                                    </button>
-                                  )}
-                                  {act.activityType === 'SPEAKING' && (
-                                    <button className="btn ghost sm" onClick={() => nav('/speaking')}>
-                                      Luyện nói →
-                                    </button>
-                                  )}
-                                  {act.activityType === 'GRAMMAR' && (
-                                    <button className="btn ghost sm" onClick={() => nav('/grammar')}>
-                                      Sửa ngữ pháp →
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    )}
-                  </MotionCard>
+                    {/* Quick Practice Shortcuts & Current Week Focus (balances Left Column) */}
+                    <MotionCard>
+                      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span>🚀</span> Luyện tập nhanh theo kỹ năng
+                        </h3>
+                        {plan?.weeks && plan.weeks.length > 0 && (() => {
+                          const w0 = plan.weeks[0];
+                          const rawLabel = (w0.focusArea || w0.weekTitle || '').trim();
+                          const hasWeekPrefix = /^tuần\s*\d+/i.test(rawLabel);
+                          const badgeText = hasWeekPrefix
+                            ? rawLabel
+                            : `Tuần ${w0.weekNumber || 1}${rawLabel ? `: ${rawLabel}` : ''}`;
+                          return (
+                            <span className="pill" style={{ fontSize: 11.5, background: '#EFF6FF', color: '#1D4ED8', fontWeight: 700 }}>
+                              {badgeText}
+                            </span>
+                          );
+                        })()}
+                      </div>
 
-                  {/* 4-Week Plan & Milestones */}
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                          gap: 10,
+                        }}
+                      >
+                        {[
+                          { title: 'Ôn từ vựng SRS', desc: 'Củng cố trí nhớ dài hạn', icon: '🧠', route: '/review', bg: '#EFF6FF', border: '#BFDBFE' },
+                          { title: 'Sửa ngữ pháp AI', desc: 'Viết câu & chấm lỗi chi tiết', icon: '✍️', route: '/grammar', bg: '#ECFDF5', border: '#A7F3D0' },
+                          { title: 'Luyện nói với Vi', desc: 'Phản xạ & phát âm chuẩn', icon: '🎙️', route: '/speaking', bg: '#F5F3FF', border: '#DDD6FE' },
+                          { title: 'Làm bài Quiz', desc: 'Kiểm tra nhanh kiến thức', icon: '⚡', route: '/quiz', bg: '#FFFBEB', border: '#FDE68A' },
+                        ].map((shortcut) => (
+                          <button
+                            key={shortcut.route}
+                            type="button"
+                            onClick={() => nav(shortcut.route)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 10,
+                              padding: '11px 13px',
+                              borderRadius: 12,
+                              border: `1px solid ${shortcut.border}`,
+                              background: shortcut.bg,
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                              transition: 'transform 0.15s ease',
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-1px)')}
+                            onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
+                          >
+                            <span style={{ fontSize: 20, flexShrink: 0 }}>{shortcut.icon}</span>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink)' }}>{shortcut.title}</div>
+                              <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 500, marginTop: 1 }}>{shortcut.desc}</div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </MotionCard>
+                  </div>
+
+                  {/* Right Column: 4-Week Plan & Milestones */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                     <MotionCard>
                       <h2><Icon n="book" s={20} /> Kế hoạch học tập 4 tuần</h2>
@@ -972,23 +1102,51 @@ export default function Roadmap() {
                       ) : (
                         <>
                           {plan.planDescription && (
-                            <div className="sub mt8">
+                            <div className="sub mt8" style={{ lineHeight: 1.55 }}>
                               {plan.planDescription}
                             </div>
                           )}
 
                           {(plan.primaryGoal || plan.totalCommitmentMinutesPerWeek) && (
-                            <div className="mt16" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div
+                              style={{
+                                marginTop: 16,
+                                display: 'grid',
+                                gridTemplateColumns: '1fr',
+                                gap: 10,
+                              }}
+                            >
                               {plan.primaryGoal && (
-                                <div className="kv">
-                                  <span>Mục tiêu chính</span>
-                                  <b>{plan.primaryGoal}</b>
+                                <div
+                                  style={{
+                                    padding: '12px 14px',
+                                    borderRadius: 12,
+                                    background: '#F8FAFC',
+                                    border: '1px solid #E2E8F0',
+                                  }}
+                                >
+                                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                                    🎯 Mục tiêu chính
+                                  </div>
+                                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', marginTop: 4, lineHeight: 1.45 }}>
+                                    {plan.primaryGoal}
+                                  </div>
                                 </div>
                               )}
                               {plan.totalCommitmentMinutesPerWeek && (
-                                <div className="kv">
-                                  <span>Thời gian cam kết</span>
-                                  <b>{plan.totalCommitmentMinutesPerWeek} phút / tuần</b>
+                                <div
+                                  style={{
+                                    padding: '10px 14px',
+                                    borderRadius: 12,
+                                    background: '#EFF6FF',
+                                    border: '1px solid #BFDBFE',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                  }}
+                                >
+                                  <span style={{ fontSize: 13, fontWeight: 700, color: '#1E40AF' }}>⏱️ Thời gian cam kết</span>
+                                  <b style={{ fontSize: 14, color: '#1D4ED8' }}>{plan.totalCommitmentMinutesPerWeek} phút / tuần</b>
                                 </div>
                               )}
                             </div>
@@ -996,12 +1154,36 @@ export default function Roadmap() {
 
                           {plan.milestones && plan.milestones.length > 0 && (
                             <>
-                              <h3 style={{ fontSize: 15, fontWeight: 700, margin: '20px 0 10px' }}>Các cột mốc quan trọng (Milestones)</h3>
+                              <h3 style={{ fontSize: 15, fontWeight: 800, margin: '20px 0 10px' }}>Các cột mốc quan trọng (Milestones)</h3>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 {plan.milestones.map((m: any, idx: number) => (
-                                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--bg-tag, #f8fafc)', borderRadius: 8 }}>
-                                    <span className="pill" style={{ fontSize: 11 }}>Tuần {m.week || idx + 1}</span>
-                                    <span style={{ fontSize: 13, fontWeight: 600 }}>{m.name || m.title || `Hoàn thiện mục tiêu tuần ${m.week || idx + 1}`}</span>
+                                  <div
+                                    key={idx}
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 12,
+                                      padding: '11px 14px',
+                                      background: m.completed ? '#ECFDF5' : '#F8FAFC',
+                                      border: m.completed ? '1px solid #A7F3D0' : '1px solid #E2E8F0',
+                                      borderRadius: 11,
+                                    }}
+                                  >
+                                    <span
+                                      className="pill"
+                                      style={{
+                                        fontSize: 11.5,
+                                        fontWeight: 800,
+                                        background: m.completed ? '#10B981' : '#DBEAFE',
+                                        color: m.completed ? '#FFFFFF' : '#1D4ED8',
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      Tuần {m.targetWeek || m.week || idx + 1}
+                                    </span>
+                                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)' }}>
+                                      {m.name || m.title || `Hoàn thiện mục tiêu tuần ${m.targetWeek || m.week || idx + 1}`}
+                                    </span>
                                   </div>
                                 ))}
                               </div>

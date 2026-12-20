@@ -110,10 +110,16 @@ export default function Grammar() {
         </button>
       </div>
 
-      {/* Tab Panels */}
-      {activeTab === 'topics' && <TopicPanel />}
-      {activeTab === 'translate' && <TranslationPanel />}
-      {activeTab === 'free' && <FreeCheckPanel />}
+      {/* Tab Panels: giữ TopicPanel, TranslationPanel, FreeCheckPanel luôn mounted để không mất bài & kết quả khi chuyển tab */}
+      <div style={{ display: activeTab === 'topics' ? 'block' : 'none' }}>
+        <TopicPanel />
+      </div>
+      <div style={{ display: activeTab === 'translate' ? 'block' : 'none' }}>
+        <TranslationPanel />
+      </div>
+      <div style={{ display: activeTab === 'free' ? 'block' : 'none' }}>
+        <FreeCheckPanel />
+      </div>
       {activeTab === 'history' && (
         <HistoryPanel
           onReplay={handleReplay}

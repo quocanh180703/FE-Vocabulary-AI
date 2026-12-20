@@ -301,7 +301,7 @@ export function Layout() {
                   background: 'var(--tint)',
                   color: 'var(--primary-dark)',
                 }}
-                title={`Gói thành viên: ${subscription.packageName || 'Gói Theo Tháng'} (Còn ${subscription.remainingDays ?? 0} ngày). Bấm để xem chi tiết.`}
+                title={`Gói thành viên: ${subscription?.packageName || 'Gói Theo Tháng'} (Còn ${subscription?.remainingDays ?? 0} ngày). Bấm để xem chi tiết.`}
               >
                 <Icon n="gem" s={15} />
                 <span style={{ fontSize: '13px', fontWeight: 900 }}>PRO</span>

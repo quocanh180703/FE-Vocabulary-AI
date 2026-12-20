@@ -4,6 +4,7 @@ import { wordApi, aiApi, TOPIC_MAP, type Word, type GrammarResp } from '../../ap
 import { MotionCard } from '../../motion';
 import { Icon } from '../icons';
 import ResultPanel, { type OutlineReport } from './ResultPanel';
+import GrammarDropdown from './GrammarDropdown';
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'] as const;
 type Level = typeof LEVELS[number];
@@ -320,6 +321,9 @@ export default function TopicPanel() {
           border: '1.5px solid var(--line)',
           boxShadow: 'var(--shadow-sm)',
           padding: '20px 24px',
+          position: 'relative',
+          zIndex: 25,
+          overflow: 'visible',
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -368,8 +372,8 @@ export default function TopicPanel() {
             </div>
 
             {/* 1.2 Khối chọn Chủ đề */}
-            <div style={{ flex: 1, minWidth: 280 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.6 }}>
                   2. Chủ đề luyện viết:
                 </span>
@@ -377,52 +381,50 @@ export default function TopicPanel() {
                   <button
                     type="button"
                     onClick={handleRandomTopic}
-                    className="btn ghost sm"
                     title="Bốc ngẫu nhiên 1 chủ đề khác"
-                    style={{ padding: '3px 10px', fontSize: 12, fontWeight: 700, borderRadius: 8 }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '4px 12px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      borderRadius: 8,
+                      border: '1px solid #CBD5E1',
+                      background: '#F8FAFC',
+                      color: 'var(--primary)',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
                   >
                     🎲 Ngẫu nhiên
                   </button>
                 )}
               </div>
-              <div style={{ position: 'relative' }}>
-                <select
-                  value={selectedTopic}
-                  onChange={(e) => {
-                    setSelectedTopic(e.target.value);
-                    setResult(null);
-                    setText('');
-                  }}
-                  disabled={loadingTopics || topicList.length === 0}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    border: '1.5px solid var(--line)',
-                    background: '#FFFFFF',
-                    fontWeight: 700,
-                    color: 'var(--ink)',
-                    fontSize: 14.5,
-                    outline: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {loadingTopics ? (
-                    <option>Đang tải danh sách chủ đề...</option>
-                  ) : topicList.length === 0 ? (
-                    <option>Không có chủ đề cho cấp độ này</option>
-                  ) : (
-                    topicList.map((t) => {
-                      const icon = TOPIC_ICONS[t.topic.toUpperCase()] || '📝';
-                      return (
-                        <option key={t.topic} value={t.topic}>
-                          {icon} {getTopicLabel(t.topic)} ({t.count} từ vựng)
-                        </option>
-                      );
-                    })
-                  )}
-                </select>
-              </div>
+              <GrammarDropdown
+                value={selectedTopic}
+                onChange={(val) => {
+                  setSelectedTopic(val);
+                  setResult(null);
+                  setText('');
+                }}
+                disabled={loadingTopics || topicList.length === 0}
+                placeholder={
+                  loadingTopics
+                    ? 'Đang tải danh sách chủ đề...'
+                    : topicList.length === 0
+                    ? 'Không có chủ đề cho cấp độ này'
+                    : 'Chọn chủ đề luyện viết...'
+                }
+                searchable={topicList.length > 8}
+                searchPlaceholder="Tìm chủ đề..."
+                options={topicList.map((t) => ({
+                  value: t.topic,
+                  icon: TOPIC_ICONS[t.topic.toUpperCase()] || '📝',
+                  label: getTopicLabel(t.topic),
+                  badge: `${t.count} từ vựng`,
+                }))}
+              />
             </div>
           </div>
         </div>

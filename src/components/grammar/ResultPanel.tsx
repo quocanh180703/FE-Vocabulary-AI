@@ -93,6 +93,7 @@ function renderHighlightedSentence(text: string, errors: GrammarErr[], activeIdx
 export default function ResultPanel({ res, outlineReport, translationVerdict, extraActions }: ResultPanelProps) {
   const [copied, setCopied] = useState(false);
   const [activeErrorIdx, setActiveErrorIdx] = useState<number | null>(null);
+  const [expandAllErrors, setExpandAllErrors] = useState(false);
 
   const copyCorrected = () => {
     if (!res.correctedText) return;
@@ -184,7 +185,7 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
           </h2>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <span className="pill level" style={{ fontWeight: 800 }}>
-              Điểm: <AnimatedCounter value={res.score} />/100
+              Điểm: <AnimatedCounter value={typeof res.score === 'number' ? res.score : 0} />/100
             </span>
             {statusBadge}
           </div>
@@ -263,105 +264,161 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
           </div>
         )}
 
-        {/* Original Sentence with Safe Error Highlighting */}
-        <div style={{ marginTop: 14, padding: '12px 16px', background: '#F8FAFC', borderRadius: 10, border: '1px solid var(--line)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Câu gốc của bạn:
-            </span>
-            {hasErrors && (
-              <span className="sub" style={{ fontSize: 11, color: '#94A3B8' }}>
-                (Vùng tô sáng là vị trí phát hiện lỗi)
-              </span>
-            )}
-          </div>
-          <div style={{ fontWeight: 600, color: 'var(--ink)', marginTop: 4, fontSize: 14.5, lineHeight: 1.6 }}>
-            {renderHighlightedSentence(res.originalText, res.errors, activeErrorIdx)}
-          </div>
-        </div>
-
-        {/* Corrected Sentence */}
+        {/* Side-by-side: Original Sentence & Corrected Sentence */}
         <div
-          className="fix mt16"
           style={{
-            padding: '14px 18px',
-            background: 'rgba(53, 158, 125, 0.08)',
-            borderRadius: 12,
-            border: '1.5px solid rgba(53, 158, 125, 0.3)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
+            marginTop: 14,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
             gap: 12,
+            alignItems: 'stretch',
           }}
         >
-          <div style={{ flex: 1 }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#1B5E20', textTransform: 'uppercase' }}>
-              ✓ Câu đã sửa hoàn chỉnh:
-            </span>
-            <div style={{ fontWeight: 800, color: '#1B5E20', fontSize: 16.5, marginTop: 4, lineHeight: 1.5 }}>
-              {res.correctedText}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={copyCorrected}
+          {/* Original Sentence with Safe Error Highlighting */}
+          <div
             style={{
-              padding: '6px 12px',
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#1B5E20',
-              borderColor: '#86EFAC',
-              background: '#fff',
-              flexShrink: 0,
+              padding: '12px 14px',
+              background: '#F8FAFC',
+              borderRadius: 12,
+              border: '1px solid var(--line)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
             }}
           >
-            {copied ? '✓ Đã chép' : '📋 Sao chép'}
-          </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span className="sub" style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Câu gốc của bạn:
+              </span>
+              {hasErrors && (
+                <span className="sub" style={{ fontSize: 11, color: '#94A3B8' }}>
+                  (Tô sáng = vị trí lỗi)
+                </span>
+              )}
+            </div>
+            <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14, lineHeight: 1.6 }}>
+              {renderHighlightedSentence(res.originalText, res.errors, activeErrorIdx)}
+            </div>
+          </div>
+
+          {/* Corrected Sentence */}
+          <div
+            className="fix"
+            style={{
+              padding: '12px 14px',
+              background: 'rgba(53, 158, 125, 0.08)',
+              borderRadius: 12,
+              border: '1.5px solid rgba(53, 158, 125, 0.3)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#1B5E20', textTransform: 'uppercase' }}>
+                  ✓ Câu đã sửa hoàn chỉnh:
+                </span>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={copyCorrected}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: '#1B5E20',
+                    borderColor: '#86EFAC',
+                    background: '#fff',
+                    flexShrink: 0,
+                  }}
+                >
+                  {copied ? '✓ Đã chép' : '📋 Sao chép'}
+                </button>
+              </div>
+              <div style={{ fontWeight: 800, color: '#1B5E20', fontSize: 14.5, marginTop: 6, lineHeight: 1.55 }}>
+                {res.correctedText}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Detailed Errors List */}
+        {/* Detailed Errors List (Bounded Scrollable Container) */}
         {hasErrors && (
-          <motion.div
-            className="mt16"
-            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-            variants={staggerContainer}
-            initial="hidden"
-            animate="visible"
-          >
-            {res.errors.map((e, idx) => (
-              <motion.div
-                key={idx}
-                variants={staggerItem}
-                className="taskrow"
-                onClick={() => setActiveErrorIdx(idx === activeErrorIdx ? null : idx)}
-                style={{
-                  cursor: 'pointer',
-                  borderRadius: 10,
-                  transition: 'all 0.15s ease',
-                  border: idx === activeErrorIdx ? '1.5px solid #EF4444' : undefined,
-                  background: idx === activeErrorIdx ? '#FEF2F2' : undefined,
-                }}
-              >
-                <span className="tk" style={{ color: 'var(--primary)', fontWeight: 800 }}>
-                  <b>{idx + 1}</b>
-                </span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <b style={{ fontSize: 14, color: 'var(--ink)' }}>{e.message}</b>
-                    {e.errorType && (
-                      <span className="pill" style={{ fontSize: 10, padding: '2px 7px', fontWeight: 800 }}>
-                        {e.errorType}
-                      </span>
-                    )}
+          <div style={{ marginTop: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                🔍 Chi tiết lỗi cần sửa ({res.errors.length})
+              </span>
+              {res.errors.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandAllErrors((prev) => !prev)}
+                  style={{
+                    border: '1px solid #E2E8F0',
+                    background: '#F8FAFC',
+                    color: 'var(--primary)',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: '4px 10px',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {expandAllErrors ? 'Thu gọn khung' : 'Mở rộng tất cả'}
+                </button>
+              )}
+            </div>
+
+            <motion.div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                maxHeight: expandAllErrors ? 'none' : 290,
+                overflowY: expandAllErrors ? 'visible' : 'auto',
+                paddingRight: expandAllErrors ? 0 : 4,
+              }}
+              variants={staggerContainer}
+              initial="hidden"
+              animate="visible"
+            >
+              {res.errors.map((e, idx) => (
+                <motion.div
+                  key={idx}
+                  variants={staggerItem}
+                  className="taskrow"
+                  onClick={() => setActiveErrorIdx(idx === activeErrorIdx ? null : idx)}
+                  style={{
+                    cursor: 'pointer',
+                    borderRadius: 10,
+                    padding: '10px 12px',
+                    transition: 'all 0.15s ease',
+                    border: idx === activeErrorIdx ? '1.5px solid #EF4444' : '1px solid #F1F5F9',
+                    background: idx === activeErrorIdx ? '#FEF2F2' : '#FAFCFF',
+                  }}
+                >
+                  <span className="tk" style={{ color: 'var(--primary)', fontWeight: 800 }}>
+                    <b>{idx + 1}</b>
+                  </span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <b style={{ fontSize: 13.5, color: 'var(--ink)' }}>{e.message}</b>
+                      {e.errorType && (
+                        <span className="pill" style={{ fontSize: 10, padding: '2px 7px', fontWeight: 800 }}>
+                          {e.errorType}
+                        </span>
+                      )}
+                    </div>
+                    <div className="sub" style={{ color: 'var(--ink)', fontSize: 12.5, lineHeight: 1.5, marginTop: 4 }}>
+                      💡 <b>Gợi ý:</b> {e.suggestion}
+                    </div>
                   </div>
-                  <div className="sub mt8" style={{ color: 'var(--ink)', fontSize: 13, lineHeight: 1.5 }}>
-                    💡 <b>Gợi ý:</b> {e.suggestion}
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </div>
         )}
       </MotionCard>
 

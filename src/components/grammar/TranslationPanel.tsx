@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { wordApi, aiApi, getPartOfSpeechBadgeStyle, type Word, type GrammarResp } from '../../api';
 import { MotionCard } from '../../motion';
 import ResultPanel from './ResultPanel';
+import GrammarDropdown from './GrammarDropdown';
 
 function checkWordUsed(text: string, word: string): boolean {
   if (!text || !word) return false;
@@ -58,7 +59,6 @@ export default function TranslationPanel() {
   const [favorites, setFavorites] = useState<Word[]>([]);
   const [loadingFavorites, setLoadingFavorites] = useState(true);
   const [selectedWordId, setSelectedWordId] = useState<number | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
 
   const [mode, setMode] = useState<'SENTENCE' | 'PARAGRAPH'>('SENTENCE');
   const [prompt, setPrompt] = useState<PracticePrompt | null>(null);
@@ -119,17 +119,6 @@ export default function TranslationPanel() {
     if (!selectedWordId) return null;
     return favorites.find((w) => Number(w.id) === selectedWordId) || null;
   }, [favorites, selectedWordId]);
-
-  // Danh sách từ vựng yêu thích đã lọc theo từ khóa tìm kiếm (nếu có)
-  const filteredFavorites = useMemo(() => {
-    if (!searchTerm.trim()) return favorites;
-    const q = searchTerm.trim().toLowerCase();
-    return favorites.filter((w) => {
-      const matchWord = (w.word || '').toLowerCase().includes(q);
-      const matchMeaning = getWordMeaning(w).toLowerCase().includes(q);
-      return matchWord || matchMeaning;
-    });
-  }, [favorites, searchTerm, getWordMeaning]);
 
   // 2. Kiểm tra xem trong DB đã có sẵn đề bài cho từ này chưa (tốn 0 token)
   useEffect(() => {
@@ -351,142 +340,149 @@ export default function TranslationPanel() {
           border: '1.5px solid var(--line)',
           boxShadow: 'var(--shadow-sm)',
           padding: '20px 24px',
+          position: 'relative',
+          zIndex: 25,
+          overflow: 'visible',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-            {/* 1.1 Khối chọn từ vựng yêu thích */}
-            <div style={{ flex: 1, minWidth: 300 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                    ❤️ 1. Chọn từ vựng yêu thích:
-                  </span>
-                  <span className="sub" style={{ fontSize: 12, fontWeight: 700 }}>
-                    ({favorites.length} từ đã lưu)
-                  </span>
-                </div>
-                {favorites.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={handleRandomWord}
-                    className="btn ghost sm"
-                    title="Bốc ngẫu nhiên 1 từ yêu thích khác"
-                    style={{ padding: '3px 10px', fontSize: 12, fontWeight: 700, borderRadius: 8 }}
-                  >
-                    🎲 Từ ngẫu nhiên
-                  </button>
-                )}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 20,
+          }}
+        >
+          {/* 1.1 Khối chọn từ vựng yêu thích */}
+          <div style={{ flex: '1 1 420px', minWidth: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+                marginBottom: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                  ❤️ 1. Chọn từ vựng yêu thích:
+                </span>
+                <span className="sub" style={{ fontSize: 12, fontWeight: 700 }}>
+                  ({favorites.length} từ đã lưu)
+                </span>
               </div>
-
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <select
-                  value={selectedWordId || ''}
-                  onChange={(e) => {
-                    setSelectedWordId(Number(e.target.value));
-                    setText('');
-                    setResult(null);
-                  }}
+              {favorites.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleRandomWord}
+                  title="Bốc ngẫu nhiên 1 từ yêu thích khác"
                   style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: 10,
-                    border: '1.5px solid var(--line)',
-                    background: '#FFFFFF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '4px 12px',
+                    fontSize: 12,
                     fontWeight: 700,
-                    color: 'var(--ink)',
-                    fontSize: 14.5,
-                    outline: 'none',
+                    borderRadius: 8,
+                    border: '1px solid #CBD5E1',
+                    background: '#F8FAFC',
+                    color: 'var(--primary)',
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  {filteredFavorites.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.word} {w.pronunciation ? `[${w.pronunciation}]` : ''} — {getWordMeaning(w)}
-                    </option>
-                  ))}
-                </select>
-
-                {favorites.length > 10 && (
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Lọc từ..."
-                    style={{
-                      width: 110,
-                      padding: '9px 12px',
-                      borderRadius: 10,
-                      border: '1.5px solid var(--line)',
-                      fontSize: 13,
-                      background: '#FFFFFF',
-                      outline: 'none',
-                    }}
-                  />
-                )}
-              </div>
+                  🎲 Từ ngẫu nhiên
+                </button>
+              )}
             </div>
 
-            {/* 1.2 Khối chọn hình thức luyện tập */}
-            <div>
-              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.6, display: 'block', marginBottom: 8 }}>
-                2. Hình thức luyện tập:
-              </span>
-              <div
+            <GrammarDropdown
+              value={selectedWordId || ''}
+              onChange={(val) => {
+                setSelectedWordId(Number(val));
+                setText('');
+                setResult(null);
+              }}
+              placeholder="Chọn từ vựng yêu thích..."
+              searchable={favorites.length > 5}
+              searchPlaceholder="Tìm từ vựng hoặc nghĩa..."
+              emptyText="Không có từ vựng nào khớp với từ khóa"
+              options={favorites.map((w) => ({
+                value: w.id,
+                label: w.word,
+                sublabel: `${w.pronunciation ? `[${w.pronunciation}] · ` : ''}${getWordMeaning(w)}`,
+                badge: w.level ? w.level.toUpperCase() : undefined,
+                searchText: `${w.word} ${getWordMeaning(w)} ${w.level || ''}`,
+              }))}
+            />
+          </div>
+
+          {/* 1.2 Khối chọn hình thức luyện tập */}
+          <div style={{ flex: '0 0 auto', maxWidth: '100%' }}>
+            <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.6, display: 'block', marginBottom: 10 }}>
+              2. Hình thức luyện tập:
+            </span>
+            <div
+              style={{
+                display: 'inline-flex',
+                flexWrap: 'wrap',
+                gap: 6,
+                padding: 4,
+                background: '#EDF2F7',
+                borderRadius: 12,
+                border: '1px solid #E2E8F0',
+                maxWidth: '100%',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('SENTENCE');
+                  setText('');
+                  setResult(null);
+                }}
                 style={{
-                  display: 'flex',
-                  gap: 6,
-                  padding: 4,
-                  background: '#EDF2F7',
-                  borderRadius: 12,
-                  border: '1px solid #E2E8F0',
+                  padding: '8px 16px',
+                  borderRadius: 9,
+                  fontWeight: 800,
+                  fontSize: 13.5,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  border: 'none',
+                  background: mode === 'SENTENCE' ? '#FFFFFF' : 'transparent',
+                  color: mode === 'SENTENCE' ? 'var(--primary)' : '#64748B',
+                  boxShadow: mode === 'SENTENCE' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('SENTENCE');
-                    setText('');
-                    setResult(null);
-                  }}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 9,
-                    fontWeight: 800,
-                    fontSize: 13.5,
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    border: 'none',
-                    background: mode === 'SENTENCE' ? '#FFFFFF' : 'transparent',
-                    color: mode === 'SENTENCE' ? 'var(--primary)' : '#64748B',
-                    boxShadow: mode === 'SENTENCE' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
-                  }}
-                >
-                  📝 Luyện câu (1 câu)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('PARAGRAPH');
-                    setText('');
-                    setResult(null);
-                  }}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 9,
-                    fontWeight: 800,
-                    fontSize: 13.5,
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    border: 'none',
-                    background: mode === 'PARAGRAPH' ? '#FFFFFF' : 'transparent',
-                    color: mode === 'PARAGRAPH' ? 'var(--primary)' : '#64748B',
-                    boxShadow: mode === 'PARAGRAPH' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
-                  }}
-                >
-                  📄 Luyện đoạn văn (2-3 câu)
-                </button>
-              </div>
+                📝 Luyện câu (1 câu)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('PARAGRAPH');
+                  setText('');
+                  setResult(null);
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 9,
+                  fontWeight: 800,
+                  fontSize: 13.5,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  border: 'none',
+                  background: mode === 'PARAGRAPH' ? '#FFFFFF' : 'transparent',
+                  color: mode === 'PARAGRAPH' ? 'var(--primary)' : '#64748B',
+                  boxShadow: mode === 'PARAGRAPH' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                📄 Luyện đoạn văn (2-3 câu)
+              </button>
             </div>
           </div>
         </div>
