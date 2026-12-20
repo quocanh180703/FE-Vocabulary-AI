@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { aiApi, errMsg } from '../../api';
 import type { GrammarResp } from '../../api';
 import { useUsage } from '../../context/UsageContext';
@@ -121,32 +122,60 @@ export default function FreeCheckPanel() {
 
       {/* Right Column: Output */}
       <div>
-        {!res && !busy && (
-          <div className="card center" style={{ padding: '48px 24px' }}>
-            <img src={viAvatar} alt="Vi" style={{ width: 72, height: 72, objectFit: 'contain' }} />
-            <b style={{ fontSize: 16, color: 'var(--ink)', display: 'block', marginTop: 12 }}>
-              Kết quả phân tích sẽ xuất hiện ở đây
-            </b>
-            <div className="sub mt8" style={{ maxWidth: 320, margin: '8px auto 0', fontSize: 13.5 }}>
-              Nhập câu bất kỳ bên trái và bấm &quot;Kiểm tra ngay&quot; để nhận phân tích chi tiết từ Vi nhé!
-            </div>
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          {!res && !busy && (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="card center"
+              style={{ padding: '48px 24px' }}
+            >
+              <img src={viAvatar} alt="Vi" style={{ width: 72, height: 72, objectFit: 'contain' }} />
+              <b style={{ fontSize: 16, color: 'var(--ink)', display: 'block', marginTop: 12 }}>
+                Kết quả phân tích sẽ xuất hiện ở đây
+              </b>
+              <div className="sub mt8" style={{ maxWidth: 320, margin: '8px auto 0', fontSize: 13.5 }}>
+                Nhập câu bất kỳ bên trái và bấm &quot;Kiểm tra ngay&quot; để nhận phân tích chi tiết từ Vi nhé!
+              </div>
+            </motion.div>
+          )}
 
-        {busy && (
-          <div className="card center" style={{ padding: '48px 24px' }}>
-            <img
-              src={viAvatar}
-              alt="Vi"
-              style={{ width: 64, height: 64, objectFit: 'contain', animation: 'float 2s ease-in-out infinite' }}
-            />
-            <div className="mt16" style={{ fontWeight: 700, color: 'var(--primary)' }}>
-              Vi đang phân tích từng từ và cấu trúc ngữ pháp...
-            </div>
-          </div>
-        )}
+          {busy && (
+            <motion.div
+              key="busy"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="card center"
+              style={{ padding: '48px 24px' }}
+            >
+              <img
+                src={viAvatar}
+                alt="Vi"
+                style={{ width: 64, height: 64, objectFit: 'contain', animation: 'float 2s ease-in-out infinite' }}
+              />
+              <div className="mt16" style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                Vi đang phân tích từng từ và cấu trúc ngữ pháp...
+              </div>
+            </motion.div>
+          )}
 
-        {res && <ResultPanel res={res} />}
+          {res && (
+            <motion.div
+              key="result"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <ResultPanel res={res} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
     </>

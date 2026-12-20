@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { QuotaBadge } from '../components/QuotaBadge';
 import { Icon } from '../components/icons';
 import FreeCheckPanel from '../components/grammar/FreeCheckPanel';
@@ -110,21 +111,46 @@ export default function Grammar() {
         </button>
       </div>
 
-      {/* Tab Panels: giữ TopicPanel, TranslationPanel, FreeCheckPanel luôn mounted để không mất bài & kết quả khi chuyển tab */}
-      <div style={{ display: activeTab === 'topics' ? 'block' : 'none' }}>
+      {/* Tab Panels: giữ TopicPanel, TranslationPanel, FreeCheckPanel luôn mounted để không mất bài & kết quả khi chuyển tab, kèm hiệu ứng chuyển tab mượt */}
+      <style>{`
+        @keyframes grammarTabFadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .grammar-tab-pane.active {
+          display: block;
+          animation: grammarTabFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .grammar-tab-pane.hidden {
+          display: none;
+        }
+      `}</style>
+      <div className={`grammar-tab-pane ${activeTab === 'topics' ? 'active' : 'hidden'}`}>
         <TopicPanel />
       </div>
-      <div style={{ display: activeTab === 'translate' ? 'block' : 'none' }}>
+      <div className={`grammar-tab-pane ${activeTab === 'translate' ? 'active' : 'hidden'}`}>
         <TranslationPanel />
       </div>
-      <div style={{ display: activeTab === 'free' ? 'block' : 'none' }}>
+      <div className={`grammar-tab-pane ${activeTab === 'free' ? 'active' : 'hidden'}`}>
         <FreeCheckPanel />
       </div>
       {activeTab === 'history' && (
-        <HistoryPanel
-          onReplay={handleReplay}
-          onGoToTopics={() => handleTabChange('topics')}
-        />
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <HistoryPanel
+            onReplay={handleReplay}
+            onGoToTopics={() => handleTabChange('topics')}
+          />
+        </motion.div>
       )}
     </div>
   );

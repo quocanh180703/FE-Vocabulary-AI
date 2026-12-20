@@ -437,52 +437,50 @@ export default function TranslationPanel() {
                 maxWidth: '100%',
               }}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('SENTENCE');
-                  setText('');
-                  setResult(null);
-                }}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 9,
-                  fontWeight: 800,
-                  fontSize: 13.5,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  border: 'none',
-                  background: mode === 'SENTENCE' ? '#FFFFFF' : 'transparent',
-                  color: mode === 'SENTENCE' ? 'var(--primary)' : '#64748B',
-                  boxShadow: mode === 'SENTENCE' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                📝 Luyện câu (1 câu)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('PARAGRAPH');
-                  setText('');
-                  setResult(null);
-                }}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 9,
-                  fontWeight: 800,
-                  fontSize: 13.5,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  border: 'none',
-                  background: mode === 'PARAGRAPH' ? '#FFFFFF' : 'transparent',
-                  color: mode === 'PARAGRAPH' ? 'var(--primary)' : '#64748B',
-                  boxShadow: mode === 'PARAGRAPH' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                📄 Luyện đoạn văn (2-3 câu)
-              </button>
+              {(['SENTENCE', 'PARAGRAPH'] as const).map((m) => {
+                const active = mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setMode(m);
+                      setText('');
+                      setResult(null);
+                    }}
+                    style={{
+                      position: 'relative',
+                      padding: '8px 16px',
+                      borderRadius: 9,
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      cursor: 'pointer',
+                      border: 'none',
+                      background: 'transparent',
+                      color: active ? 'var(--primary)' : '#64748B',
+                      whiteSpace: 'nowrap',
+                      transition: 'color 0.2s ease',
+                      zIndex: 1,
+                    }}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="translation-mode-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          borderRadius: 9,
+                          background: '#FFFFFF',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+                          zIndex: -1,
+                        }}
+                      />
+                    )}
+                    {m === 'SENTENCE' ? '📝 Luyện câu (1 câu)' : '📄 Luyện đoạn văn (2-3 câu)'}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -686,14 +684,26 @@ export default function TranslationPanel() {
               )}
             </div>
 
-            <div>
+            <AnimatePresence mode="wait">
               {loadingPrompt ? (
-                <div style={{ padding: '36px 20px', textAlign: 'center', color: '#64748B', fontSize: 14 }}>
+                <motion.div
+                  key="prompt-loading"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ padding: '36px 20px', textAlign: 'center', color: '#64748B', fontSize: 14 }}
+                >
                   <span className="spinner sm" style={{ marginRight: 10 }} />
                   Đang chuẩn bị đề bài tiếng Việt cho từ "{selectedWord?.word}"...
-                </div>
+                </motion.div>
               ) : prompt ? (
-                <div
+                <motion.div
+                  key={`prompt-${prompt.id || prompt.viText}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                   style={{
                     padding: '18px 20px',
                     borderRadius: 12,
@@ -730,10 +740,15 @@ export default function TranslationPanel() {
                       (Lưu lại trong kho đề dùng chung)
                     </span>
                   </div>
-                </div>
+                </motion.div>
               ) : (
                 /* Nút tạo đề đặt ở giữa ô khi chưa có đề trong DB */
-                <div
+                <motion.div
+                  key="prompt-empty"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   style={{
                     padding: '36px 20px',
                     borderRadius: 12,
@@ -775,9 +790,9 @@ export default function TranslationPanel() {
                   >
                     ✨ Tạo đề bài {mode === 'SENTENCE' ? 'Luyện câu' : 'Luyện đoạn văn'} với Vi AI
                   </button>
-                </div>
+                </motion.div>
               )}
-            </div>
+            </AnimatePresence>
 
             {/* Mẹo dịch thuật nhỏ */}
             <div
@@ -973,13 +988,34 @@ export default function TranslationPanel() {
       </div>
 
       {/* 3. KHỐI KẾT QUẢ CHẤM BÀI DỊCH THUẬT (Result Section) */}
-      <AnimatePresence>
-        {result && (
+      <AnimatePresence mode="wait">
+        {busy && (
           <motion.div
+            key="translation-busy"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="card center"
+            style={{ padding: '40px 24px', background: '#FFFFFF', border: '1.5px solid #E2E8F0' }}
+          >
+            <div className="spinner lg" style={{ margin: '0 auto 14px' }} />
+            <div style={{ fontWeight: 800, fontSize: 15.5, color: 'var(--primary)' }}>
+              Vi AI đang phân tích độ sát nghĩa và cấu trúc câu của bạn...
+            </div>
+            <div className="sub mt8" style={{ fontSize: 13 }}>
+              Vui lòng chờ trong giây lát nhé!
+            </div>
+          </motion.div>
+        )}
+
+        {!busy && result && (
+          <motion.div
+            key="translation-result"
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.3 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           >
             <ResultPanel
               res={result}
