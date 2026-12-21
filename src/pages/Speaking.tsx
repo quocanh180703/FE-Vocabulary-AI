@@ -419,7 +419,7 @@ export default function Speaking() {
                 initial="hidden"
                 animate="visible"
                 key={selectedCategory}
-                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 14 }}
               >
                 {filteredTopics.map((t) => {
                   const isSelected = !isCustom && topic === t.name;

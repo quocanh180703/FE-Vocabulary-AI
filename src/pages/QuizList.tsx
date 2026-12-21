@@ -411,8 +411,7 @@ export default function QuizList() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`${level}-${page}`}
-              className="cols2"
-              style={{ gridTemplateColumns: '1fr 1fr' }}
+              className="cols2-equal"
               variants={staggerContainer}
               initial="hidden"
               animate="visible"
@@ -735,7 +734,7 @@ export default function QuizList() {
           ) : (
             <>
               {/* Grid 2 cột */}
-              <div className="cols2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="cols2-equal">
                 {myQuizzes.map((qz) => {
                   const mins = qz.timeLimit > 60 ? Math.round(qz.timeLimit / 60) : qz.timeLimit;
                   const isPending = qz.visibility === 'PENDING';
@@ -1085,7 +1084,7 @@ export default function QuizList() {
           ) : (
             <>
               {/* Grid 2 cột: hiển thị tối đa 6 bài (3 hàng) mỗi trang */}
-              <div className="cols2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="cols2-equal">
                 {historyList.map((item) => {
                   const pct =
                     item.totalQuestions > 0

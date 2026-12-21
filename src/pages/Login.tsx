@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi, placementApi, errMsg } from '../api';
 import { GoogleLogin } from '@react-oauth/google';
@@ -10,6 +10,25 @@ import viHeroImg from '../assets/vi-hero.png';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
+const REGISTER_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
+function isRegisterPasswordValid(password: string): boolean {
+  return REGISTER_PASSWORD_REGEX.test(password);
+}
+
+function getRegisterPasswordError(password: string): string {
+  if (!password) return 'Vui lòng nhập mật khẩu.';
+  if (password.length < 8) return 'Mật khẩu phải có tối thiểu 8 ký tự.';
+  if (!/[A-Z]/.test(password)) return 'Mật khẩu phải chứa ít nhất 1 chữ cái viết hoa (A-Z).';
+  if (!/[a-z]/.test(password)) return 'Mật khẩu phải chứa ít nhất 1 chữ cái viết thường (a-z).';
+  if (!/\d/.test(password)) return 'Mật khẩu phải chứa ít nhất 1 chữ số (0-9).';
+  if (!/[@$!%*?&]/.test(password)) return 'Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (@$!%*?&).';
+  if (!/^[a-zA-Z\d@$!%*?&]+$/.test(password)) {
+    return 'Mật khẩu không được chứa dấu cách hoặc ký tự đặc biệt ngoài @$!%*?&.';
+  }
+  return '';
+}
+
 export default function Login() {
   const { state } = useLocation() as { state?: { registered?: boolean } };
   const [mode, setMode] = useState<AuthMode>('login');
@@ -20,6 +39,15 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [pw, setPw] = useState('');
+
+  useEffect(() => {
+    if (state?.registered) {
+      setPw('');
+      setEmail('');
+      setUsername('');
+      setFullName('');
+    }
+  }, [state?.registered]);
 
   // Forgot Password state
   const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
@@ -107,8 +135,34 @@ export default function Login() {
 
         nav('/dashboard');
       } else if (mode === 'register') {
-        await authApi.validate({ email, username, fullName, password: pw });
-        nav('/otp', { state: { email, username, fullName, password: pw } });
+        const cleanName = fullName.trim();
+        const cleanEmail = email.trim();
+        const cleanUsername = username.trim();
+
+        if (cleanName.length < 2) {
+          setErr('Họ tên phải có tối thiểu 2 ký tự.');
+          setBusy(false);
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          setErr('Vui lòng nhập địa chỉ email hợp lệ.');
+          setBusy(false);
+          return;
+        }
+        if (!/^[a-zA-Z0-9_]{3,100}$/.test(cleanUsername)) {
+          setErr('Tên đăng nhập phải từ 3–100 ký tự, chỉ gồm chữ cái, số và dấu gạch dưới (_).');
+          setBusy(false);
+          return;
+        }
+        const pwError = getRegisterPasswordError(pw);
+        if (pwError) {
+          setErr(pwError);
+          setBusy(false);
+          return;
+        }
+
+        await authApi.validate({ email: cleanEmail, username: cleanUsername, fullName: cleanName, password: pw });
+        nav('/otp', { state: { email: cleanEmail, username: cleanUsername, fullName: cleanName, password: pw } });
       }
     } catch (e) {
       setErr(errMsg(e));
@@ -300,6 +354,7 @@ export default function Login() {
                     className="link"
                     onClick={() => {
                       setMode('login');
+                      setPw('');
                       setErr('');
                       setForgotMsg('');
                       setForgotStep(1);
@@ -316,6 +371,7 @@ export default function Login() {
                     className={mode === 'login' ? 'on' : ''}
                     onClick={() => {
                       setMode('login');
+                      setPw('');
                       setErr('');
                     }}
                   >
@@ -335,6 +391,7 @@ export default function Login() {
                     className={mode === 'register' ? 'on' : ''}
                     onClick={() => {
                       setMode('register');
+                      setPw('');
                       setErr('');
                     }}
                   >
@@ -485,6 +542,8 @@ export default function Login() {
                       <label>Họ tên</label>
                       <input
                         className="input"
+                        name="register-fullname"
+                        autoComplete="off"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="••••••••••"
@@ -495,7 +554,9 @@ export default function Login() {
                       <label>Email</label>
                       <input
                         className="input"
+                        name="register-email"
                         type="email"
+                        autoComplete="off"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="••••••••••@email.com"
@@ -506,6 +567,8 @@ export default function Login() {
                       <label>Tên đăng nhập</label>
                       <input
                         className="input"
+                        name="register-username"
+                        autoComplete="off"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="••••••••••"
@@ -516,13 +579,60 @@ export default function Login() {
                       <label>Mật khẩu</label>
                       <input
                         className="input"
+                        name="register-password"
                         type="password"
+                        autoComplete="new-password"
                         value={pw}
-                        onChange={(e) => setPw(e.target.value)}
+                        onChange={(e) => {
+                          setPw(e.target.value);
+                          if (err) setErr('');
+                        }}
                         onKeyDown={(e) => e.key === 'Enter' && submit()}
-                        placeholder="Tối thiểu 8 ký tự"
+                        placeholder="Tối thiểu 8 ký tự (hoa, thường, số, @$!%*?&)"
                         disabled={busy}
+                        style={
+                          pw.length > 0 && !isRegisterPasswordValid(pw)
+                            ? { borderColor: '#EF4444', background: '#FEF2F2' }
+                            : pw.length > 0 && isRegisterPasswordValid(pw)
+                            ? { borderColor: '#10B981', background: '#F0FDF4' }
+                            : undefined
+                        }
                       />
+
+                      {pw.length > 0 && (
+                        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {!isRegisterPasswordValid(pw) && (
+                            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#DC2626' }}>
+                              ⚠️ {getRegisterPasswordError(pw)}
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {[
+                              { ok: pw.length >= 8, label: 'Tối thiểu 8 ký tự' },
+                              { ok: /[A-Z]/.test(pw), label: '1 chữ hoa (A-Z)' },
+                              { ok: /[a-z]/.test(pw), label: '1 chữ thường (a-z)' },
+                              { ok: /\d/.test(pw), label: '1 chữ số (0-9)' },
+                              { ok: /[@$!%*?&]/.test(pw), label: '1 ký tự đặc biệt (@$!%*?&)' },
+                              { ok: /^[a-zA-Z\d@$!%*?&]+$/.test(pw), label: 'Không dấu cách / ký tự lạ' },
+                            ].map((rule) => (
+                              <span
+                                key={rule.label}
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  padding: '3px 9px',
+                                  borderRadius: 999,
+                                  background: rule.ok ? '#ECFDF5' : '#FEF2F2',
+                                  color: rule.ok ? '#047857' : '#DC2626',
+                                  border: `1px solid ${rule.ok ? '#A7F3D0' : '#FECACA'}`,
+                                }}
+                              >
+                                {rule.ok ? '✓' : '✕'} {rule.label}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <button

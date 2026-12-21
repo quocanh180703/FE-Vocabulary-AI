@@ -43,6 +43,7 @@ export function Layout() {
   const [favCount, setFavCount] = useState(0);
   const [streak, setStreak] = useState<number>(0);
   const [isNavigatingHome, setIsNavigatingHome] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('vocab_sidebar_collapsed') === 'true';
@@ -52,6 +53,10 @@ export function Layout() {
   });
 
   const toggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+      setIsMobileMenuOpen((prev) => !prev);
+      return;
+    }
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -66,6 +71,7 @@ export function Layout() {
   const [routeProgress, setRouteProgress] = useState(false);
 
   useEffect(() => {
+    setIsMobileMenuOpen(false);
     setRouteProgress(true);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const timer = setTimeout(() => {
@@ -150,8 +156,22 @@ export function Layout() {
         animate={isNavigatingHome ? { opacity: 0, y: -10, scale: 0.995 } : { opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: isNavigatingHome ? 0.22 : 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
+        {isMobileMenuOpen && (
+          <div
+            className="sidebar-backdrop"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* Sidebar 9 mục chuẩn Soft Modern */}
-        <aside className={'sidebar' + (isSidebarCollapsed ? ' collapsed' : '')}>
+        <aside
+          className={
+            'sidebar' +
+            (isSidebarCollapsed ? ' collapsed' : '') +
+            (isMobileMenuOpen ? ' mobile-open' : '')
+          }
+        >
           <div className="sidebar-header">
             <div
               className="brand"
@@ -159,8 +179,8 @@ export function Layout() {
               title="VocabularyAI - Về tổng quan"
               style={{ cursor: 'pointer' }}
             >
-              <Mascot s={isSidebarCollapsed ? 34 : 36} />
-              {!isSidebarCollapsed && <span className="brand-text">VocabularyAI</span>}
+              <Mascot s={isSidebarCollapsed && !isMobileMenuOpen ? 34 : 36} />
+              {(!isSidebarCollapsed || isMobileMenuOpen) && <span className="brand-text">VocabularyAI</span>}
             </div>
           </div>
 
@@ -169,19 +189,21 @@ export function Layout() {
               key={t.to}
               to={t.to}
               end={t.end}
+              onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => 'nav' + (isActive ? ' on' : '')}
               title={t.label}
             >
               <span className="nic">
                 <Icon n={t.icon} s={19} />
               </span>
-              {!isSidebarCollapsed && <span className="nav-label">{t.label}</span>}
+              {(!isSidebarCollapsed || isMobileMenuOpen) && <span className="nav-label">{t.label}</span>}
             </NavLink>
           ))}
 
           {user?.role === 'ADMIN' && (
             <NavLink
               to="/admin"
+              onClick={() => setIsMobileMenuOpen(false)}
               className="nav"
               title="Quản trị Admin"
               style={{
@@ -200,7 +222,7 @@ export function Layout() {
               >
                 <Icon n="spark" s={18} />
               </span>
-              {!isSidebarCollapsed && (
+              {(!isSidebarCollapsed || isMobileMenuOpen) && (
                 <span className="nav-label">
                   Quản trị Admin
                 </span>
@@ -215,7 +237,7 @@ export function Layout() {
             title="Vi nhắc: duy trì streak mỗi ngày nhé!"
           >
             <img src={vi3dImg} alt="Vi Mascot" />
-            {!isSidebarCollapsed && (
+            {(!isSidebarCollapsed || isMobileMenuOpen) && (
               <div className="side-coach-info">
                 <span className="cdot"></span>
                 <b>Vi nhắc:</b> duy trì streak mỗi ngày nhé!
@@ -234,7 +256,7 @@ export function Layout() {
             <span className="nic">
               <Icon n="logout" s={18} />
             </span>
-            {!isSidebarCollapsed && <span className="nav-label">Đăng xuất</span>}
+            {(!isSidebarCollapsed || isMobileMenuOpen) && <span className="nav-label">Đăng xuất</span>}
           </button>
         </aside>
 

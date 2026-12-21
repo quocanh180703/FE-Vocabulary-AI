@@ -34,6 +34,7 @@ export function AdminLayout() {
   const [routeProgress, setRouteProgress] = useState(false);
 
   useEffect(() => {
+    setIsMobileMenuOpen(false);
     setRouteProgress(true);
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const timer = setTimeout(() => {
@@ -42,6 +43,7 @@ export function AdminLayout() {
     return () => clearTimeout(timer);
   }, [location.pathname]);
 
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('vocab_sidebar_collapsed_admin') === 'true';
@@ -51,6 +53,10 @@ export function AdminLayout() {
   });
 
   const toggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+      setIsMobileMenuOpen((prev) => !prev);
+      return;
+    }
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -87,8 +93,22 @@ export function AdminLayout() {
         animate={isNavigating ? { opacity: 0, y: -10, scale: 0.995 } : { opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: isNavigating ? 0.22 : 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
+        {isMobileMenuOpen && (
+          <div
+            className="sidebar-backdrop"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* Sidebar Admin Portal chuẩn theo thiết kế */}
-        <aside className={'sidebar' + (isSidebarCollapsed ? ' collapsed' : '')}>
+        <aside
+          className={
+            'sidebar' +
+            (isSidebarCollapsed ? ' collapsed' : '') +
+            (isMobileMenuOpen ? ' mobile-open' : '')
+          }
+        >
           <div className="sidebar-header">
             <div
               className="brand"
@@ -96,12 +116,12 @@ export function AdminLayout() {
               title={isInstructor ? 'VocabularyAI Instructor' : 'VocabularyAI Admin'}
               style={{ cursor: 'pointer' }}
             >
-              <Mascot s={isSidebarCollapsed ? 34 : 36} />
-              {!isSidebarCollapsed && <span className="brand-text">VocabularyAI</span>}
+              <Mascot s={isSidebarCollapsed && !isMobileMenuOpen ? 34 : 36} />
+              {(!isSidebarCollapsed || isMobileMenuOpen) && <span className="brand-text">VocabularyAI</span>}
             </div>
           </div>
 
-          {!isSidebarCollapsed && (
+          {(!isSidebarCollapsed || isMobileMenuOpen) && (
             <div style={{ padding: '0 10px 10px' }}>
               <span
                 className="adminbadge"
@@ -126,14 +146,15 @@ export function AdminLayout() {
               key={t.to}
               to={t.to}
               end={t.end}
+              onClick={() => setIsMobileMenuOpen(false)}
               className={({ isActive }) => 'nav' + (isActive ? ' on' : '')}
               title={t.label}
             >
               <span className="nic">
                 <Icon n={t.icon} s={19} />
               </span>
-              {!isSidebarCollapsed && <span style={{ flex: 1 }}>{t.label}</span>}
-              {!isSidebarCollapsed && t.badge && (
+              {(!isSidebarCollapsed || isMobileMenuOpen) && <span style={{ flex: 1 }}>{t.label}</span>}
+              {(!isSidebarCollapsed || isMobileMenuOpen) && t.badge && (
                 <span className="adminbadge" style={{ marginLeft: 'auto', fontSize: '10px', padding: '2px 7px' }}>
                   {t.badge}
                 </span>
@@ -147,6 +168,7 @@ export function AdminLayout() {
           {!isInstructor && (
             <NavLink
               to="/dashboard"
+              onClick={() => setIsMobileMenuOpen(false)}
               className="nav"
               title="Quay lại giao diện học viên"
               style={{
@@ -165,7 +187,7 @@ export function AdminLayout() {
               >
                 <Icon n="home" s={18} />
               </span>
-              {!isSidebarCollapsed && <span>Về trang học viên</span>}
+              {(!isSidebarCollapsed || isMobileMenuOpen) && <span>Về trang học viên</span>}
             </NavLink>
           )}
 
@@ -180,7 +202,7 @@ export function AdminLayout() {
             <span className="nic">
               <Icon n="logout" s={18} />
             </span>
-            {!isSidebarCollapsed && <span>Đăng xuất</span>}
+            {(!isSidebarCollapsed || isMobileMenuOpen) && <span>Đăng xuất</span>}
           </button>
         </aside>
 
@@ -209,13 +231,13 @@ export function AdminLayout() {
               </button>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 900, fontSize: '15.5px', marginRight: 'auto', marginLeft: '12px' }}>
+            <div className="admin-status-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 900, fontSize: '15.5px', marginRight: 'auto', marginLeft: '12px' }}>
               <span className="dot g pulse-live-dot" style={{ margin: 0 }}></span>
-              <span>Hệ thống ổn định</span>
+              <span className="admin-status-text">Hệ thống ổn định</span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ textAlign: 'right' }}>
+              <div className="admin-user-meta" style={{ textAlign: 'right' }}>
                 <div style={{ fontWeight: 900, fontSize: '14.5px', lineHeight: 1.2, color: 'var(--ink)' }}>
                   {displayName}
                 </div>

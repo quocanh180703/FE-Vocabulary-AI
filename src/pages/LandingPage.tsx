@@ -357,9 +357,6 @@ export default function LandingPage() {
               <a href="#luyen-noi" onClick={(e) => scrollToSection(e, 'luyen-noi')}>
                 Luyện nói
               </a>
-              <a href="#danh-gia" onClick={(e) => scrollToSection(e, 'danh-gia')}>
-                Đánh giá
-              </a>
               <a href="#bang-gia" onClick={(e) => scrollToSection(e, 'bang-gia')}>
                 Bảng giá
               </a>
@@ -968,62 +965,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Testimonials / Đánh giá Section */}
-        <section id="danh-gia" style={{ paddingTop: '56px' }}>
-          <div className="wrap">
-            <div className="sec-head" style={{ textAlign: 'center', margin: '0 auto 40px' }}>
-              <span className="pill">Người học nói gì</span>
-              <h2 style={{ marginTop: '12px' }}>Hơn 5.000+ học viên đã bứt phá từ vựng</h2>
-              <p>
-                Từ sinh viên chuẩn bị thi IELTS/TOEIC đến người đi làm cần giao tiếp công việc mỗi ngày.
-              </p>
-            </div>
-            <div className="testi-grid">
-              <div className="testi-card">
-                <div className="testi-stars">★★★★★</div>
-                <p className="testi-text">
-                  “Trước đây mình cứ học trước quên sau, thi TOEIC mãi kẹt ở mức 550 từ vựng. Dùng thuật toán lặp lại ngắt quãng của VocabularyAI 2 tháng nay, mình nhớ được hơn 800 từ mới mà không hề thấy mệt mỏi.”
-                </p>
-                <div className="testi-author">
-                  <div className="testi-av">M</div>
-                  <div className="testi-meta">
-                    <b>Minh Hoàng</b>
-                    <span>Sinh viên ĐH Bách Khoa · Mục tiêu TOEIC 800</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="testi-card highlight">
-                <div className="testi-stars">★★★★★</div>
-                <p className="testi-text">
-                  “Tính năng luyện nói AI chấm 5 tiêu chí thực sự đỉnh. Mình hay bị ngập ngừng khi phỏng vấn tiếng Anh, Vi chỉ ra từng lỗi ngữ pháp và từ vựng lặp lại giúp mình tự tin nói trôi chảy hơn hẳn.”
-                </p>
-                <div className="testi-author">
-                  <div className="testi-av" style={{ background: '#2563EB' }}>T</div>
-                  <div className="testi-meta">
-                    <b>Thảo My</b>
-                    <span>Product Designer · Cần tiếng Anh làm việc Remote</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="testi-card">
-                <div className="testi-stars">★★★★★</div>
-                <p className="testi-text">
-                  “Vi giải thích từ vựng cực kỳ sâu và dễ hiểu, không khô cứng như từ điển truyền thống. Nút bấm nghe phát âm và ví dụ ngữ cảnh thực tế giúp mình áp dụng vào bài viết email công việc ngay lập tức.”
-                </p>
-                <div className="testi-author">
-                  <div className="testi-av" style={{ background: '#B57F1F' }}>Q</div>
-                  <div className="testi-meta">
-                    <b>Quốc Anh</b>
-                    <span>Lập trình viên Backend · Học tiếng Anh giao tiếp</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* Bảng giá Section */}
         <section id="bang-gia">
           <div className="wrap">
@@ -1264,9 +1205,6 @@ export default function LandingPage() {
               </a>
               <a href="#luyen-noi" onClick={(e) => scrollToSection(e, 'luyen-noi')}>
                 Luyện nói &amp; Chấm điểm AI
-              </a>
-              <a href="#danh-gia" onClick={(e) => scrollToSection(e, 'danh-gia')}>
-                Đánh giá người học
               </a>
               <a href="#bang-gia" onClick={(e) => scrollToSection(e, 'bang-gia')}>
                 Bảng giá gói học
