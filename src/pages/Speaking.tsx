@@ -119,7 +119,7 @@ export default function Speaking() {
 
   const initialLvl = TOPICS[0]?.tag || getInitialLevel();
   const [level, setLevel] = useState(initialLvl);
-  const [mode, setMode] = useState<'practice' | 'voice'>('practice');
+  const [mode, setMode] = useState<'practice' | 'voice' | 'history'>('practice');
   const [isVoiceScoringResult, setIsVoiceScoringResult] = useState(false);
   const [session, setSession] = useState<SpeakSession | null>(null);
   const [rec, setRec] = useState(false);
@@ -129,6 +129,12 @@ export default function Speaking() {
   const mr = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const [historySessions, setHistorySessions] = useState<any[]>([]);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyTotalPages, setHistoryTotalPages] = useState(1);
+  const [historyTotalElements, setHistoryTotalElements] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyReqRef = useRef(0);
+  const HISTORY_PAGE_SIZE = 10;
   const [recordSeconds, setRecordSeconds] = useState(0);
   const nav = useNavigate();
   const { decrementQuota } = useUsage();
@@ -154,14 +160,38 @@ export default function Speaking() {
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const loadHistory = () => {
+  const loadHistory = (targetPage = historyPage) => {
+    const reqId = ++historyReqRef.current;
+    setHistoryPage(targetPage);
+    setHistoryLoading(true);
     speakApi
-      .listSessions(0, 10)
+      .listSessions(targetPage, HISTORY_PAGE_SIZE)
       .then(({ data }) => {
-        const list = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
-        setHistorySessions(list);
+        if (reqId !== historyReqRef.current) return;
+        if (Array.isArray(data?.content)) {
+          setHistorySessions(data.content);
+          setHistoryTotalPages(Math.max(1, Number(data.totalPages) || 1));
+          setHistoryTotalElements(Number(data.totalElements) ?? data.content.length);
+        } else if (Array.isArray(data)) {
+          const total = data.length;
+          const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+          const safePage = Math.min(targetPage, pages - 1);
+          setHistorySessions(data.slice(safePage * HISTORY_PAGE_SIZE, (safePage + 1) * HISTORY_PAGE_SIZE));
+          setHistoryTotalPages(pages);
+          setHistoryTotalElements(total);
+          setHistoryPage(safePage);
+        } else {
+          setHistorySessions([]);
+          setHistoryTotalPages(1);
+          setHistoryTotalElements(0);
+        }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (reqId === historyReqRef.current) {
+          setHistoryLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
@@ -319,7 +349,7 @@ export default function Speaking() {
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div style={{ display: 'flex', gap: '10px', margin: '20px 0' }}>
+          <div style={{ display: 'flex', gap: '10px', margin: '20px 0', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => {
@@ -338,6 +368,18 @@ export default function Speaking() {
               style={{ fontSize: '14px', padding: '9px 20px', fontWeight: 800, cursor: 'pointer' }}
             >
               💬 Trò chuyện giọng nói với AI (Voice Chat)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('history');
+                setIsVoiceScoringResult(false);
+                loadHistory(0);
+              }}
+              className={'fchip' + (mode === 'history' ? ' on' : '')}
+              style={{ fontSize: '14px', padding: '9px 20px', fontWeight: 800, cursor: 'pointer' }}
+            >
+              📜 Lịch sử luyện nói
             </button>
           </div>
         </>
@@ -363,6 +405,152 @@ export default function Speaking() {
               }}
               onScoreStateChange={setIsVoiceScoringResult}
             />
+          </motion.div>
+        ) : mode === 'history' ? (
+          <motion.div
+            key="history"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22 }}
+          >
+            <MotionCard>
+              <h2>
+                <span className="dot g" />
+                Các lần nói gần đây
+              </h2>
+              {historySessions.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>
+                    Bạn chưa có lịch sử luyện nói nào.
+                  </div>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setMode('practice')}
+                  >
+                    <Icon n="mic" s={18} />
+                    Bắt đầu luyện nói ngay
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="mt8"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 9,
+                    opacity: historyLoading ? 0.55 : 1,
+                    transition: 'opacity 0.15s ease',
+                    pointerEvents: historyLoading ? 'none' : 'auto',
+                  }}
+                >
+                  {historySessions.map((hs: any) => {
+                    const score = hs.overallScore != null ? Math.round(Number(hs.overallScore)) : null;
+                    return (
+                      <div
+                        key={hs.id}
+                        className="taskrow"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => nav('/speaking/result', { state: { sessionId: hs.id } })}
+                      >
+                        <span className="tk" style={{ color: 'var(--primary)' }}>
+                          <Icon n="mic" s={18} />
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
+                            {hs.topic}
+                          </b>
+                          <div className="sub">
+                            {hs.level} · {hs.createdAt ? new Date(hs.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'}
+                          </div>
+                        </div>
+                        <span className="pill level">
+                          {score != null ? <><AnimatedCounter value={score} />đ</> : 'Xem'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {historyTotalPages > 1 && (
+                <div
+                  className="row"
+                  style={{
+                    marginTop: 20,
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--border, #E2E8F0)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                  }}
+                >
+                  <span className="sub" style={{ fontSize: 14 }}>
+                    Trang <b>{historyPage + 1}</b> / <b>{historyTotalPages}</b> · Đang hiển thị{' '}
+                    <b>{historySessions.length}</b> / <b>{historyTotalElements}</b> lần nói
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="pagebtn"
+                      disabled={historyPage === 0}
+                      onClick={() => loadHistory(Math.max(0, historyPage - 1))}
+                      title="Trang trước"
+                      style={{
+                        opacity: historyPage === 0 ? 0.45 : 1,
+                        cursor: historyPage === 0 ? 'not-allowed' : 'pointer',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                      }}
+                    >
+                      ‹
+                    </button>
+                    {Array.from({ length: historyTotalPages }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={'pagebtn' + (historyPage === i ? ' on' : '')}
+                        onClick={() => {
+                          if (i !== historyPage) loadHistory(i);
+                        }}
+                        style={{
+                          cursor: 'pointer',
+                          touchAction: 'manipulation',
+                          userSelect: 'none',
+                          ...(historyPage === i
+                            ? {
+                                background: 'var(--primary)',
+                                color: '#fff',
+                                boxShadow: '0 4px 14px rgba(21, 101, 192, 0.32)',
+                              }
+                            : {}),
+                        }}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="pagebtn"
+                      disabled={historyPage >= historyTotalPages - 1}
+                      onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
+                      title="Trang sau"
+                      style={{
+                        opacity: historyPage >= historyTotalPages - 1 ? 0.45 : 1,
+                        cursor: historyPage >= historyTotalPages - 1 ? 'not-allowed' : 'pointer',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                      }}
+                    >
+                      ›
+                    </button>
+                  </div>
+                </div>
+              )}
+            </MotionCard>
           </motion.div>
         ) : (
           <motion.div
@@ -529,44 +717,6 @@ export default function Speaking() {
               </button>
             )}
           </MotionCard>
-
-          {/* Recent sessions card */}
-          {historySessions.length > 0 && (
-            <MotionCard>
-              <h2>
-                <span className="dot g" />
-                Các lần nói gần đây
-              </h2>
-              <div className="mt8" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                {historySessions.slice(0, 4).map((hs: any) => {
-                  const score = hs.overallScore != null ? Math.round(Number(hs.overallScore)) : null;
-                  return (
-                    <div
-                      key={hs.id}
-                      className="taskrow"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => nav('/speaking/result', { state: { sessionId: hs.id } })}
-                    >
-                      <span className="tk" style={{ color: 'var(--primary)' }}>
-                        <Icon n="mic" s={18} />
-                      </span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
-                          {hs.topic}
-                        </b>
-                        <div className="sub">
-                          {hs.level} · {hs.createdAt ? new Date(hs.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'}
-                        </div>
-                      </div>
-                      <span className="pill level">
-                        {score != null ? <><AnimatedCounter value={score} />đ</> : 'Xem'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </MotionCard>
-          )}
 
           {/* Mascot reminder */}
           <MotionCard>

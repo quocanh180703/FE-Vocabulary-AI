@@ -125,12 +125,13 @@ function parseAiSections(rawText: string): AiSection[] {
         .replace(/^(?:#{1,3}\s*)?\*{0,2}\s*[123]\.\s*/, '')
         .replace(/\*\*/g, '')
         .replace(/^#+\s*/, '')
+        .replace(/^(?:💡|⚠️?|🎯|🔍|✅|❌|✨|📌|📝)\s*/gu, '')
         .trim();
 
       cur = { type, title: cleanTitle, items: [] };
     } else {
       if (!cur) {
-        cur = { type: 'general', title: '💡 Phân tích câu hỏi', items: [] };
+        cur = { type: 'general', title: 'Phân tích câu hỏi', items: [] };
       }
       cur.items.push(line);
     }

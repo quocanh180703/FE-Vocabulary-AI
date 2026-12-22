@@ -224,8 +224,8 @@ export interface LearningStats {
   recentActivities?: RecentActivitySummary[];
 }
 
-import { formatPartOfSpeech, isVietnamese, isMeaningfulVietnamese, cleanDefinitionText, analyzeWordRelations, getPartOfSpeechBadgeStyle } from '../utils/wordRelations';
-export { formatPartOfSpeech, isVietnamese, isMeaningfulVietnamese, cleanDefinitionText, analyzeWordRelations, getPartOfSpeechBadgeStyle };
+import { formatPartOfSpeech, isVietnamese, isMeaningfulVietnamese, looksLikeEnglishText, resolveVietnameseMeaning, cleanDefinitionText, analyzeWordRelations, getPartOfSpeechBadgeStyle } from '../utils/wordRelations';
+export { formatPartOfSpeech, isVietnamese, isMeaningfulVietnamese, looksLikeEnglishText, resolveVietnameseMeaning, cleanDefinitionText, analyzeWordRelations, getPartOfSpeechBadgeStyle };
 
 // Backwards-compatible stubs
 export const getCachedTranslation = (_w?: string): string | null => null;
@@ -238,8 +238,7 @@ export const normalizeWord = (w: any): Word => {
   const level = w.level || w.cefrLevel || 'A1';
 
   // Chỉ lấy nghĩa tiếng Việt thực sự, tuyệt đối không lấy nhãn từ loại như "Danh từ (noun)"
-  const rawVi = w.vietnameseMeaning || w.meaning;
-  const viMeaning = isMeaningfulVietnamese(rawVi) ? rawVi.trim() : '';
+  const viMeaning = resolveVietnameseMeaning(w.vietnameseMeaning, w.meaning, w.definition);
 
   const cleanDef = cleanDefinitionText(w.definition || (!isMeaningfulVietnamese(w.meaning) ? w.meaning : ''));
 

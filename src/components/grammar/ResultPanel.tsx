@@ -29,31 +29,171 @@ interface ResultPanelProps {
   extraActions?: React.ReactNode;
 }
 
-function renderHighlightedSentence(text: string, errors: GrammarErr[], activeIdx: number | null) {
+function expandToWordBoundaries(text: string, start: number, end: number): [number, number] {
+  const isWordChar = (ch: string) => /[A-Za-z0-9']/.test(ch);
+  let s = start;
+  let e = end;
+  if (s < text.length && isWordChar(text[s])) {
+    while (s > 0 && isWordChar(text[s - 1])) s--;
+  }
+  if (e > 0 && e <= text.length && isWordChar(text[e - 1])) {
+    while (e < text.length && isWordChar(text[e])) e++;
+  }
+  return [s, e];
+}
+
+interface WordToken {
+  word: string;
+  norm: string;
+  start: number;
+  end: number;
+}
+
+interface DiffSpan {
+  start: number;
+  end: number;
+  origNorm: string;
+  corrNorm: string;
+  used?: boolean;
+}
+
+function tokenizeWords(text: string): WordToken[] {
+  const tokens: WordToken[] = [];
+  const regex = /[A-Za-z0-9']+/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(text)) !== null) {
+    tokens.push({
+      word: m[0],
+      norm: m[0].toLowerCase(),
+      start: m.index,
+      end: m.index + m[0].length,
+    });
+  }
+  return tokens;
+}
+
+function computeDiffSpans(originalText: string, correctedText?: string): DiffSpan[] {
+  if (!correctedText) return [];
+  const orig = tokenizeWords(originalText);
+  const corr = tokenizeWords(correctedText);
+  if (orig.length === 0 || corr.length === 0) return [];
+
+  const n = orig.length;
+  const m = corr.length;
+  // LCS DP table
+  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      if (orig[i].norm === corr[j].norm) {
+        dp[i][j] = 1 + dp[i + 1][j + 1];
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+  }
+
+  const spans: DiffSpan[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (orig[i].norm === corr[j].norm) {
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      // orig[i] was replaced or deleted; peek if corr[j] is its replacement
+      const corrNorm = dp[i + 1][j] === dp[i][j + 1] ? corr[j].norm : '';
+      spans.push({
+        start: orig[i].start,
+        end: orig[i].end,
+        origNorm: orig[i].norm,
+        corrNorm,
+      });
+      i++;
+      if (corrNorm) j++;
+    } else {
+      j++;
+    }
+  }
+  while (i < n) {
+    spans.push({ start: orig[i].start, end: orig[i].end, origNorm: orig[i].norm, corrNorm: '' });
+    i++;
+  }
+  return spans;
+}
+
+function renderHighlightedSentence(
+  text: string,
+  errors: GrammarErr[],
+  activeIdx: number | null,
+  correctedText?: string
+) {
   if (!text) return null;
   if (!errors || errors.length === 0) return text;
 
-  // Filter errors with valid character offsets
-  const validErrors = errors
-    .map((e, originalIndex) => ({ ...e, originalIndex }))
-    .filter(
-      (e) =>
+  const diffSpans = computeDiffSpans(text, correctedText);
+
+  // Resolve each error's [start, end] using diffSpans first (eliminates AI offset drift)
+  const resolved = errors
+    .map((e, originalIndex) => {
+      const sugWords = tokenizeWords(e.suggestion || '').map((t) => t.norm);
+      const hintOffset = typeof e.startOffset === 'number' ? e.startOffset : 0;
+
+      // 1. Match by suggestion against unused diffSpans (closest to hintOffset if multiple)
+      let matched: DiffSpan | undefined;
+      if (sugWords.length > 0) {
+        const candidates = diffSpans.filter(
+          (d) => !d.used && d.corrNorm && sugWords.includes(d.corrNorm)
+        );
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => Math.abs(a.start - hintOffset) - Math.abs(b.start - hintOffset));
+          matched = candidates[0];
+        }
+      }
+
+      // 2. Fallback: match quoted word in explanation/message against unused diffSpans
+      if (!matched && e.message) {
+        const quoted = Array.from(e.message.matchAll(/['"`]([A-Za-z0-9']+)['"`]/g)).map((m) =>
+          m[1].toLowerCase()
+        );
+        const candidates = diffSpans.filter(
+          (d) => !d.used && (quoted.includes(d.origNorm) || quoted.includes(d.corrNorm))
+        );
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => Math.abs(a.start - hintOffset) - Math.abs(b.start - hintOffset));
+          matched = candidates[0];
+        }
+      }
+
+      if (matched) {
+        matched.used = true;
+        return { ...e, originalIndex, resolvedStart: matched.start, resolvedEnd: matched.end };
+      }
+
+      // 3. Last resort: use AI offsets expanded to word boundaries
+      if (
         typeof e.startOffset === 'number' &&
         typeof e.endOffset === 'number' &&
         e.startOffset >= 0 &&
         e.endOffset <= text.length &&
         e.startOffset < e.endOffset
-    )
-    .sort((a, b) => a.startOffset! - b.startOffset!);
+      ) {
+        const [ws, we] = expandToWordBoundaries(text, e.startOffset, e.endOffset);
+        return { ...e, originalIndex, resolvedStart: ws, resolvedEnd: we };
+      }
 
-  if (validErrors.length === 0) return text;
+      return null;
+    })
+    .filter((e): e is NonNullable<typeof e> => e !== null)
+    .sort((a, b) => a.resolvedStart - b.resolvedStart);
+
+  if (resolved.length === 0) return text;
 
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
 
-  validErrors.forEach((err, idx) => {
-    const start = Math.max(cursor, err.startOffset!);
-    const end = Math.max(start, err.endOffset!);
+  resolved.forEach((err, idx) => {
+    const start = Math.max(cursor, err.resolvedStart);
+    const end = Math.max(start, err.resolvedEnd);
 
     if (start > cursor) {
       nodes.push(text.substring(cursor, start));
@@ -69,7 +209,7 @@ function renderHighlightedSentence(text: string, errors: GrammarErr[], activeIdx
             background: isSelected ? '#FCA5A5' : '#FEE2E2',
             color: '#991B1B',
             fontWeight: 700,
-            padding: '2px 5px',
+            padding: '1px 3px',
             borderRadius: 4,
             borderBottom: isSelected ? '2.5px solid #DC2626' : '2px solid #EF4444',
             cursor: 'pointer',
@@ -102,12 +242,17 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const hasErrors = res.errors && res.errors.length > 0;
+  const normalizeForCompare = (s?: string) => (s || '').trim().replace(/\s+/g, ' ');
+  const isIdenticalText =
+    Boolean(res.correctedText) &&
+    normalizeForCompare(res.originalText) === normalizeForCompare(res.correctedText);
+  const effectiveErrors = isIdenticalText ? [] : (res.errors || []);
+  const hasErrors = effectiveErrors.length > 0;
 
   // Header Status Badge:
   let statusBadge = (
     <span className={hasErrors ? 'pill redsoft' : 'pill greensoft'} style={{ fontWeight: 700 }}>
-      {hasErrors ? `${res.errors.length} lỗi cần sửa` : 'Hoàn hảo'}
+      {hasErrors ? `${effectiveErrors.length} lỗi cần sửa` : 'Hoàn hảo'}
     </span>
   );
 
@@ -146,7 +291,7 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
       if (hasErrors) {
         statusBadge = (
           <span className="pill warn" style={{ fontWeight: 800 }}>
-            ✓ Đạt nghĩa · {res.errors.length} lỗi nhỏ
+            ✓ Đạt nghĩa · {effectiveErrors.length} lỗi nhỏ
           </span>
         );
       } else {
@@ -297,7 +442,7 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
               )}
             </div>
             <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 14, lineHeight: 1.6 }}>
-              {renderHighlightedSentence(res.originalText, res.errors, activeErrorIdx)}
+              {renderHighlightedSentence(res.originalText, effectiveErrors, activeErrorIdx, res.correctedText)}
             </div>
           </div>
 
@@ -349,9 +494,9 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
           <div style={{ marginTop: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
               <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                🔍 Chi tiết lỗi cần sửa ({res.errors.length})
+                🔍 Chi tiết lỗi cần sửa ({effectiveErrors.length})
               </span>
-              {res.errors.length > 2 && (
+              {effectiveErrors.length > 2 && (
                 <button
                   type="button"
                   onClick={() => setExpandAllErrors((prev) => !prev)}
@@ -384,7 +529,7 @@ export default function ResultPanel({ res, outlineReport, translationVerdict, ex
               initial="hidden"
               animate="visible"
             >
-              {res.errors.map((e, idx) => (
+              {effectiveErrors.map((e, idx) => (
                 <motion.div
                   key={idx}
                   variants={staggerItem}

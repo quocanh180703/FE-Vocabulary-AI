@@ -7,7 +7,8 @@ import {
   aiApi,
   errMsg,
   daysOverdue,
-  isMeaningfulVietnamese,
+  looksLikeEnglishText,
+  resolveVietnameseMeaning,
   cleanDefinitionText,
   analyzeWordRelations,
   generateFallbackExplanation,
@@ -336,8 +337,7 @@ export default function Review() {
         const favWords = data.content || [];
         const formatted: FlashcardWord[] = favWords.map((w) => {
           const wText = w.word || w.lemma || '';
-          const rawVi = w.vietnameseMeaning || w.meaning;
-          const vi = isMeaningfulVietnamese(rawVi) ? rawVi : (rawVi || '');
+          const vi = resolveVietnameseMeaning(w.vietnameseMeaning, w.meaning, w.definition) || w.meaning || '';
           return {
             id: w.id,
             word: wText,
@@ -375,8 +375,7 @@ export default function Review() {
         const rawItems: ProgressItem[] = data.content || [];
         const formatted: FlashcardWord[] = rawItems.map((it) => {
           const wText = it.word.word || it.word.lemma || '';
-          const rawVi = it.word.vietnameseMeaning || it.word.meaning;
-          const vi = isMeaningfulVietnamese(rawVi) ? rawVi : '';
+          const vi = resolveVietnameseMeaning(it.word.vietnameseMeaning, it.word.meaning, it.word.definition);
           return {
             id: it.word.id,
             word: wText,
@@ -417,8 +416,7 @@ export default function Review() {
             const w = wRes?.data;
             if (w) {
               const wText = w.word || w.lemma || '';
-              const rawVi = w.vietnameseMeaning || w.meaning;
-              const vi = isMeaningfulVietnamese(rawVi) ? rawVi : '';
+              const vi = resolveVietnameseMeaning(w.vietnameseMeaning, w.meaning, w.definition);
               const targetCard: FlashcardWord = {
                 id: w.id,
                 word: wText,
@@ -483,8 +481,7 @@ export default function Review() {
         const shuffled = shuffleArray(rawWords);
         const formatted: FlashcardWord[] = shuffled.map((w) => {
           const wText = w.word || w.lemma || '';
-          const rawVi = w.vietnameseMeaning || w.meaning;
-          const vi = isMeaningfulVietnamese(rawVi) ? rawVi : '';
+          const vi = resolveVietnameseMeaning(w.vietnameseMeaning, w.meaning, w.definition);
           return {
             id: w.id,
             word: wText,
@@ -567,8 +564,7 @@ export default function Review() {
         const shuffled = shuffleArray(rawWords);
         const formatted: FlashcardWord[] = shuffled.map((w) => {
           const wText = w.word || w.lemma || '';
-          const rawVi = w.vietnameseMeaning || w.meaning;
-          const vi = isMeaningfulVietnamese(rawVi) ? rawVi : '';
+          const vi = resolveVietnameseMeaning(w.vietnameseMeaning, w.meaning, w.definition);
           return {
             id: w.id,
             word: wText,
@@ -616,10 +612,37 @@ export default function Review() {
     }
 
     setAiDetail(null);
-    const rawVi = cur.vietnameseMeaning || cur.meaning;
-    const vi = isMeaningfulVietnamese(rawVi) ? rawVi.trim() : '';
+    const vi = resolveVietnameseMeaning(cur.vietnameseMeaning, cur.meaning, cur.definition);
     setActiveVi(vi);
-  }, [cur?.word, cur?.vietnameseMeaning, cur?.meaning, i]);
+
+    if (!vi) {
+      let cancelled = false;
+      const wordText = cur.word.trim();
+      wordApi
+        .list({ search: wordText, size: 5 })
+        .then(({ data }) => {
+          if (cancelled) return;
+          const items = data?.content || [];
+          const matched =
+            items.find((item) => item.word?.toLowerCase() === wordText.toLowerCase()) || items[0];
+          const foundVi = matched
+            ? resolveVietnameseMeaning(matched.vietnameseMeaning, matched.meaning, matched.definition)
+            : '';
+          if (foundVi) {
+            setActiveVi(foundVi);
+            setCards((prev) =>
+              prev.map((card, idx) =>
+                idx === i ? { ...card, meaning: foundVi, vietnameseMeaning: foundVi } : card
+              )
+            );
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [cur?.word, cur?.vietnameseMeaning, cur?.meaning, cur?.definition, i]);
 
   // Play pronunciation via Web Speech API or audioUrl
   const playAudio = (e?: React.MouseEvent) => {
@@ -1626,7 +1649,7 @@ export default function Review() {
                     })()}
 
                     {/* Oxford English Definition */}
-                    {cur.definition && (
+                    {cur.definition && looksLikeEnglishText(cur.definition) && cleanDefinitionText(cur.definition) && (
                       <div
                         style={{
                           marginTop: 14,

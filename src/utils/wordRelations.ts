@@ -15,17 +15,55 @@ export const cleanDefinitionText = (def?: string): string => {
     .trim();
 };
 
+const isMeaningPlaceholder = (text?: string): boolean => {
+  if (!text) return true;
+  const clean = text.trim();
+  if (!clean) return true;
+  if (/^(danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|đại từ|từ hạn định|thán từ)(\s*\(.*\))?$/i.test(clean)) {
+    return true;
+  }
+  if (/^(từ vựng( tiếng anh)?|đang cập nhật.*|n\/a|null|undefined|-+)$/i.test(clean)) {
+    return true;
+  }
+  return false;
+};
+
 export const isMeaningfulVietnamese = (text?: string): boolean => {
+  if (isMeaningPlaceholder(text)) return false;
+  return VI_DIACRITICS.test(text!.trim());
+};
+
+const ENGLISH_DEFINITION_WORDS =
+  /\b(the|a|an|of|to|in|on|at|for|with|from|by|as|is|are|was|were|be|been|being|that|which|who|whom|whose|this|these|those|or|and|not|but|if|when|where|into|onto|about|between|through|during|someone|something|anything|everything|person|people|process|system|action|state|quality|manner|used|having|showing|relating|causing|making)\b/i;
+
+export const looksLikeEnglishText = (text?: string): boolean => {
   if (!text) return false;
   const clean = text.trim();
-  // Reject pure POS labels or placeholders
-  if (/^(danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|đại từ|từ hạn định|thán từ)(\s*\(.*\))?$/i.test(clean)) {
-    return false;
+  if (!clean || VI_DIACRITICS.test(clean)) return false;
+  return ENGLISH_DEFINITION_WORDS.test(clean);
+};
+
+export const resolveVietnameseMeaning = (
+  vietnameseMeaning?: string,
+  meaning?: string,
+  definition?: string
+): string => {
+  const isViCandidate = (val?: string) => {
+    if (isMeaningPlaceholder(val)) return false;
+    const clean = val!.trim();
+    return VI_DIACRITICS.test(clean) || !looksLikeEnglishText(clean);
+  };
+
+  if (isViCandidate(vietnameseMeaning)) {
+    return vietnameseMeaning!.trim();
   }
-  if (/^từ vựng( tiếng anh)?$/i.test(clean)) {
-    return false;
+  if (isViCandidate(meaning)) {
+    return meaning!.trim();
   }
-  return VI_DIACRITICS.test(clean);
+  if (isViCandidate(definition)) {
+    return definition!.trim();
+  }
+  return '';
 };
 
 export const isVietnamese = (text?: string): boolean => {

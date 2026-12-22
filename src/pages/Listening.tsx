@@ -183,6 +183,7 @@ export default function Listening() {
 
   // Exercise states
   const [view, setView] = useState<'select' | 'practice' | 'result'>('select');
+  const [activeTab, setActiveTab] = useState<'practice' | 'history'>('practice');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
@@ -192,6 +193,12 @@ export default function Listening() {
   const [typedText, setTypedText] = useState('');
   const [submitResult, setSubmitResult] = useState<ListeningSubmitResponse | null>(null);
   const [historyList, setHistoryList] = useState<ListeningHistoryItem[]>([]);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyTotalPages, setHistoryTotalPages] = useState(1);
+  const [historyTotalElements, setHistoryTotalElements] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyReqRef = useRef(0);
+  const HISTORY_PAGE_SIZE = 10;
 
   // Audio player controls
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -200,14 +207,38 @@ export default function Listening() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  const loadHistory = () => {
+  const loadHistory = (targetPage = historyPage) => {
+    const reqId = ++historyReqRef.current;
+    setHistoryPage(targetPage);
+    setHistoryLoading(true);
     listeningApi
-      .history(0, 10)
+      .history(targetPage, HISTORY_PAGE_SIZE)
       .then(({ data }) => {
-        const list = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
-        setHistoryList(list);
+        if (reqId !== historyReqRef.current) return;
+        if (Array.isArray(data?.content)) {
+          setHistoryList(data.content);
+          setHistoryTotalPages(Math.max(1, Number(data.totalPages) || 1));
+          setHistoryTotalElements(Number(data.totalElements) ?? data.content.length);
+        } else if (Array.isArray(data)) {
+          const total = data.length;
+          const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+          const safePage = Math.min(targetPage, pages - 1);
+          setHistoryList(data.slice(safePage * HISTORY_PAGE_SIZE, (safePage + 1) * HISTORY_PAGE_SIZE));
+          setHistoryTotalPages(pages);
+          setHistoryTotalElements(total);
+          setHistoryPage(safePage);
+        } else {
+          setHistoryList([]);
+          setHistoryTotalPages(1);
+          setHistoryTotalElements(0);
+        }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (reqId === historyReqRef.current) {
+          setHistoryLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
@@ -413,9 +444,201 @@ export default function Listening() {
         </div>
       )}
 
-      <AnimatePresence mode="wait">
-      {/* VIEW 1: SELECT TOPIC & SETUP */}
       {view === 'select' && (
+        <div style={{ display: 'flex', gap: '10px', margin: '16px 0 20px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('practice')}
+            className={'fchip' + (activeTab === 'practice' ? ' on' : '')}
+            style={{ fontSize: '14px', padding: '9px 20px', fontWeight: 800, cursor: 'pointer' }}
+          >
+            🎧 Luyện nghe & Chép chính tả
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('history');
+              loadHistory(0);
+            }}
+            className={'fchip' + (activeTab === 'history' ? ' on' : '')}
+            style={{ fontSize: '14px', padding: '9px 20px', fontWeight: 800, cursor: 'pointer' }}
+          >
+            📜 Lịch sử nghe
+          </button>
+        </div>
+      )}
+
+      <AnimatePresence mode="wait">
+      {/* VIEW 1: HISTORY TAB */}
+      {view === 'select' && activeTab === 'history' && (
+        <motion.div
+          key="history"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22 }}
+        >
+          <div className="listening-history-card" style={{ padding: '22px 24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--ink)' }}>
+                🕒 Bài đã làm gần đây
+              </h4>
+              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>
+                {historyTotalElements} bài
+              </span>
+            </div>
+
+            {historyList.length === 0 && !historyLoading ? (
+              <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--muted)' }}>
+                <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>
+                  Bạn chưa có lịch sử luyện nghe nào.
+                </div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => setActiveTab('practice')}
+                >
+                  <Icon n="headphones" s={18} />
+                  Bắt đầu luyện nghe ngay
+                </button>
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  opacity: historyLoading ? 0.55 : 1,
+                  transition: 'opacity 0.15s ease',
+                  pointerEvents: historyLoading ? 'none' : 'auto',
+                }}
+              >
+                {historyList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="history-item-row"
+                    onClick={() => handleReviewHistoryItem(item)}
+                  >
+                    <div style={{ overflow: 'hidden', flex: 1, minWidth: 0, marginRight: 8 }}>
+                      <b
+                        style={{
+                          fontSize: 14,
+                          color: 'var(--ink)',
+                          display: 'block',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {item.topic}
+                      </b>
+                      <span style={{ fontSize: 12, color: '#64748b' }}>
+                        Cấp {item.level} · {new Date(item.createdAt).toLocaleDateString('vi-VN')}
+                      </span>
+                    </div>
+                    {item.score !== null && item.score !== undefined && (
+                      <span
+                        className="pill"
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          padding: '4px 10px',
+                          borderRadius: 8,
+                          background: item.score >= 80 ? '#dcfce7' : item.score >= 50 ? '#fef3c7' : '#fee2e2',
+                          color: item.score >= 80 ? '#15803d' : item.score >= 50 ? '#b45309' : '#b91c1c',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.score}/100
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {historyTotalPages > 1 && (
+              <div
+                className="row"
+                style={{
+                  marginTop: 20,
+                  paddingTop: 16,
+                  borderTop: '1px solid var(--border, #E2E8F0)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                }}
+              >
+                <span className="sub" style={{ fontSize: 14 }}>
+                  Trang <b>{historyPage + 1}</b> / <b>{historyTotalPages}</b> · Đang hiển thị{' '}
+                  <b>{historyList.length}</b> / <b>{historyTotalElements}</b> bài nghe
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="pagebtn"
+                    disabled={historyPage === 0}
+                    onClick={() => loadHistory(Math.max(0, historyPage - 1))}
+                    title="Trang trước"
+                    style={{
+                      opacity: historyPage === 0 ? 0.45 : 1,
+                      cursor: historyPage === 0 ? 'not-allowed' : 'pointer',
+                      touchAction: 'manipulation',
+                      userSelect: 'none',
+                    }}
+                  >
+                    ‹
+                  </button>
+                  {Array.from({ length: historyTotalPages }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className={'pagebtn' + (historyPage === i ? ' on' : '')}
+                      onClick={() => {
+                        if (i !== historyPage) loadHistory(i);
+                      }}
+                      style={{
+                        cursor: 'pointer',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        ...(historyPage === i
+                          ? {
+                              background: 'var(--primary)',
+                              color: '#fff',
+                              boxShadow: '0 4px 14px rgba(21, 101, 192, 0.32)',
+                            }
+                          : {}),
+                      }}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="pagebtn"
+                    disabled={historyPage >= historyTotalPages - 1}
+                    onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
+                    title="Trang sau"
+                    style={{
+                      opacity: historyPage >= historyTotalPages - 1 ? 0.45 : 1,
+                      cursor: historyPage >= historyTotalPages - 1 ? 'not-allowed' : 'pointer',
+                      touchAction: 'manipulation',
+                      userSelect: 'none',
+                    }}
+                  >
+                    ›
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* VIEW 1: SELECT TOPIC & SETUP */}
+      {view === 'select' && activeTab === 'practice' && (
         <motion.div
           key="select"
           initial={{ opacity: 0, y: 8 }}
@@ -863,81 +1086,27 @@ export default function Listening() {
                 </div>
               </div>
 
-              {/* Card 3: Recent History OR Mascot Coach Tip */}
-              {historyList.length > 0 ? (
-                <div className="listening-history-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <h4 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: 'var(--ink)' }}>
-                      🕒 Bài đã làm gần đây
-                    </h4>
-                    <span style={{ fontSize: 12, color: '#64748b' }}>{historyList.length} bài</span>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {historyList.slice(0, 4).map((item) => (
-                      <div
-                        key={item.id}
-                        className="history-item-row"
-                        onClick={() => handleReviewHistoryItem(item)}
-                      >
-                        <div style={{ overflow: 'hidden', flex: 1, minWidth: 0, marginRight: 8 }}>
-                          <b
-                            style={{
-                              fontSize: 13,
-                              color: 'var(--ink)',
-                              display: 'block',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {item.topic}
-                          </b>
-                          <span style={{ fontSize: 11.5, color: '#64748b' }}>
-                            Cấp {item.level} · {new Date(item.createdAt).toLocaleDateString('vi-VN')}
-                          </span>
-                        </div>
-                        {item.score !== null && item.score !== undefined && (
-                          <span
-                            className="pill"
-                            style={{
-                              fontSize: 11.5,
-                              fontWeight: 800,
-                              padding: '3px 8px',
-                              borderRadius: 8,
-                              background: item.score >= 80 ? '#dcfce7' : item.score >= 50 ? '#fef3c7' : '#fee2e2',
-                              color: item.score >= 80 ? '#15803d' : item.score >= 50 ? '#b45309' : '#b91c1c',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {item.score}/100
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+              {/* Card 3: Mascot Coach Tip */}
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)',
+                  borderRadius: 20,
+                  border: '1px solid #bbf7d0',
+                  padding: '18px 20px',
+                  display: 'flex',
+                  gap: 14,
+                  alignItems: 'center',
+                }}
+              >
+                <img
+                  src={viAvatar}
+                  alt="Vi"
+                  style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                />
+                <div style={{ fontSize: 12.8, color: '#166534', lineHeight: 1.5 }}>
+                  <b>Vi mách nhỏ:</b> Đừng ngại nếu lần đầu chưa nghe kịp hết! Bạn có thể nghe đi nghe lại thoải mái và giảm tốc độ để luyện phản xạ tai tốt hơn nhé.
                 </div>
-              ) : (
-                <div
-                  style={{
-                    background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)',
-                    borderRadius: 20,
-                    border: '1px solid #bbf7d0',
-                    padding: '18px 20px',
-                    display: 'flex',
-                    gap: 14,
-                    alignItems: 'center',
-                  }}
-                >
-                  <img
-                    src={viAvatar}
-                    alt="Vi"
-                    style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                  />
-                  <div style={{ fontSize: 12.8, color: '#166534', lineHeight: 1.5 }}>
-                    <b>Vi mách nhỏ:</b> Đừng ngại nếu lần đầu chưa nghe kịp hết! Bạn có thể nghe đi nghe lại thoải mái và giảm tốc độ để luyện phản xạ tai tốt hơn nhé.
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           </div>
         </motion.div>
@@ -1256,9 +1425,22 @@ export default function Listening() {
                         key={idx}
                         className="diff-token near_miss"
                         title={`Gần đúng! Bạn gõ: "${w.userWord}" ➔ Đúng: "${w.originalWord}"`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px' }}
                       >
-                        {w.originalWord}
-                        <span style={{ fontSize: 11, marginLeft: 4, opacity: 0.8 }}>({w.userWord})</span>
+                        <span style={{ fontWeight: 700, color: '#B45309' }}>{w.userWord}</span>
+                        <span style={{ fontWeight: 700, color: '#D97706' }}>→</span>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            color: '#047857',
+                            background: '#ECFDF5',
+                            padding: '1px 6px',
+                            borderRadius: 6,
+                            border: '1px solid #A7F3D0',
+                          }}
+                        >
+                          {w.originalWord}
+                        </span>
                       </span>
                     );
                   }
@@ -1268,10 +1450,21 @@ export default function Listening() {
                         key={idx}
                         className="diff-token incorrect"
                         title={`Bạn gõ: "${w.userWord}" ➔ Đúng: "${w.originalWord}"`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px' }}
                       >
-                        {w.originalWord}
-                        <span style={{ fontSize: 11, marginLeft: 4, textDecoration: 'line-through', opacity: 0.75 }}>
-                          {w.userWord}
+                        <span style={{ fontWeight: 700, color: '#B91C1C' }}>{w.userWord}</span>
+                        <span style={{ fontWeight: 700, color: '#DC2626' }}>→</span>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            color: '#047857',
+                            background: '#ECFDF5',
+                            padding: '1px 6px',
+                            borderRadius: 6,
+                            border: '1px solid #A7F3D0',
+                          }}
+                        >
+                          {w.originalWord}
                         </span>
                       </span>
                     );
