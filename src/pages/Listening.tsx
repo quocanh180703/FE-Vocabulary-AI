@@ -503,7 +503,11 @@ export default function Listening() {
                 </button>
               </div>
             ) : (
-              <div
+              <motion.div
+                key={`listening-history-${historyPage}`}
+                variants={staggerContainer}
+                initial="hidden"
+                animate="visible"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -514,8 +518,9 @@ export default function Listening() {
                 }}
               >
                 {historyList.map((item) => (
-                  <div
+                  <motion.div
                     key={item.id}
+                    variants={staggerItem}
                     className="history-item-row"
                     onClick={() => handleReviewHistoryItem(item)}
                   >
@@ -552,85 +557,34 @@ export default function Listening() {
                         {item.score}/100
                       </span>
                     )}
-                  </div>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             )}
 
             {historyTotalPages > 1 && (
-              <div
-                className="row"
-                style={{
-                  marginTop: 20,
-                  paddingTop: 16,
-                  borderTop: '1px solid var(--border, #E2E8F0)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 12,
-                }}
-              >
-                <span className="sub" style={{ fontSize: 14 }}>
-                  Trang <b>{historyPage + 1}</b> / <b>{historyTotalPages}</b> · Đang hiển thị{' '}
-                  <b>{historyList.length}</b> / <b>{historyTotalElements}</b> bài nghe
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={historyPage <= 0 || historyLoading}
+                  onClick={() => loadHistory(Math.max(0, historyPage - 1))}
+                  style={{ fontWeight: 700 }}
+                >
+                  ◀ Trang trước
+                </button>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                  Trang {historyPage + 1} / {historyTotalPages}
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="pagebtn"
-                    disabled={historyPage === 0}
-                    onClick={() => loadHistory(Math.max(0, historyPage - 1))}
-                    title="Trang trước"
-                    style={{
-                      opacity: historyPage === 0 ? 0.45 : 1,
-                      cursor: historyPage === 0 ? 'not-allowed' : 'pointer',
-                      touchAction: 'manipulation',
-                      userSelect: 'none',
-                    }}
-                  >
-                    ‹
-                  </button>
-                  {Array.from({ length: historyTotalPages }, (_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={'pagebtn' + (historyPage === i ? ' on' : '')}
-                      onClick={() => {
-                        if (i !== historyPage) loadHistory(i);
-                      }}
-                      style={{
-                        cursor: 'pointer',
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                        ...(historyPage === i
-                          ? {
-                              background: 'var(--primary)',
-                              color: '#fff',
-                              boxShadow: '0 4px 14px rgba(21, 101, 192, 0.32)',
-                            }
-                          : {}),
-                      }}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="pagebtn"
-                    disabled={historyPage >= historyTotalPages - 1}
-                    onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
-                    title="Trang sau"
-                    style={{
-                      opacity: historyPage >= historyTotalPages - 1 ? 0.45 : 1,
-                      cursor: historyPage >= historyTotalPages - 1 ? 'not-allowed' : 'pointer',
-                      touchAction: 'manipulation',
-                      userSelect: 'none',
-                    }}
-                  >
-                    ›
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={historyPage >= historyTotalPages - 1 || historyLoading}
+                  onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
+                  style={{ fontWeight: 700 }}
+                >
+                  Trang sau ▶
+                </button>
               </div>
             )}
           </div>

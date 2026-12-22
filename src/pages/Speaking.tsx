@@ -131,7 +131,6 @@ export default function Speaking() {
   const [historySessions, setHistorySessions] = useState<any[]>([]);
   const [historyPage, setHistoryPage] = useState(0);
   const [historyTotalPages, setHistoryTotalPages] = useState(1);
-  const [historyTotalElements, setHistoryTotalElements] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const historyReqRef = useRef(0);
   const HISTORY_PAGE_SIZE = 10;
@@ -171,19 +170,16 @@ export default function Speaking() {
         if (Array.isArray(data?.content)) {
           setHistorySessions(data.content);
           setHistoryTotalPages(Math.max(1, Number(data.totalPages) || 1));
-          setHistoryTotalElements(Number(data.totalElements) ?? data.content.length);
         } else if (Array.isArray(data)) {
           const total = data.length;
           const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
           const safePage = Math.min(targetPage, pages - 1);
           setHistorySessions(data.slice(safePage * HISTORY_PAGE_SIZE, (safePage + 1) * HISTORY_PAGE_SIZE));
           setHistoryTotalPages(pages);
-          setHistoryTotalElements(total);
           setHistoryPage(safePage);
         } else {
           setHistorySessions([]);
           setHistoryTotalPages(1);
-          setHistoryTotalElements(0);
         }
       })
       .catch(() => {})
@@ -434,7 +430,11 @@ export default function Speaking() {
                   </button>
                 </div>
               ) : (
-                <div
+                <motion.div
+                  key={`speaking-history-${historyPage}`}
+                  variants={staggerContainer}
+                  initial="hidden"
+                  animate="visible"
                   className="mt8"
                   style={{
                     display: 'flex',
@@ -448,8 +448,9 @@ export default function Speaking() {
                   {historySessions.map((hs: any) => {
                     const score = hs.overallScore != null ? Math.round(Number(hs.overallScore)) : null;
                     return (
-                      <div
+                      <motion.div
                         key={hs.id}
+                        variants={staggerItem}
                         className="taskrow"
                         style={{ cursor: 'pointer' }}
                         onClick={() => nav('/speaking/result', { state: { sessionId: hs.id } })}
@@ -468,86 +469,35 @@ export default function Speaking() {
                         <span className="pill level">
                           {score != null ? <><AnimatedCounter value={score} />đ</> : 'Xem'}
                         </span>
-                      </div>
+                      </motion.div>
                     );
                   })}
-                </div>
+                </motion.div>
               )}
 
               {historyTotalPages > 1 && (
-                <div
-                  className="row"
-                  style={{
-                    marginTop: 20,
-                    paddingTop: 16,
-                    borderTop: '1px solid var(--border, #E2E8F0)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 12,
-                  }}
-                >
-                  <span className="sub" style={{ fontSize: 14 }}>
-                    Trang <b>{historyPage + 1}</b> / <b>{historyTotalPages}</b> · Đang hiển thị{' '}
-                    <b>{historySessions.length}</b> / <b>{historyTotalElements}</b> lần nói
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 16 }}>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    disabled={historyPage <= 0 || historyLoading}
+                    onClick={() => loadHistory(Math.max(0, historyPage - 1))}
+                    style={{ fontWeight: 700 }}
+                  >
+                    ◀ Trang trước
+                  </button>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                    Trang {historyPage + 1} / {historyTotalPages}
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="pagebtn"
-                      disabled={historyPage === 0}
-                      onClick={() => loadHistory(Math.max(0, historyPage - 1))}
-                      title="Trang trước"
-                      style={{
-                        opacity: historyPage === 0 ? 0.45 : 1,
-                        cursor: historyPage === 0 ? 'not-allowed' : 'pointer',
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                      }}
-                    >
-                      ‹
-                    </button>
-                    {Array.from({ length: historyTotalPages }, (_, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        className={'pagebtn' + (historyPage === i ? ' on' : '')}
-                        onClick={() => {
-                          if (i !== historyPage) loadHistory(i);
-                        }}
-                        style={{
-                          cursor: 'pointer',
-                          touchAction: 'manipulation',
-                          userSelect: 'none',
-                          ...(historyPage === i
-                            ? {
-                                background: 'var(--primary)',
-                                color: '#fff',
-                                boxShadow: '0 4px 14px rgba(21, 101, 192, 0.32)',
-                              }
-                            : {}),
-                        }}
-                      >
-                        {i + 1}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      className="pagebtn"
-                      disabled={historyPage >= historyTotalPages - 1}
-                      onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
-                      title="Trang sau"
-                      style={{
-                        opacity: historyPage >= historyTotalPages - 1 ? 0.45 : 1,
-                        cursor: historyPage >= historyTotalPages - 1 ? 'not-allowed' : 'pointer',
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                      }}
-                    >
-                      ›
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    disabled={historyPage >= historyTotalPages - 1 || historyLoading}
+                    onClick={() => loadHistory(Math.min(historyTotalPages - 1, historyPage + 1))}
+                    style={{ fontWeight: 700 }}
+                  >
+                    Trang sau ▶
+                  </button>
                 </div>
               )}
             </MotionCard>
