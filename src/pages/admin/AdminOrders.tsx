@@ -217,6 +217,36 @@ export default function AdminOrders() {
     }
   };
 
+  // Archive Package
+  const handleArchivePackage = async (pkg: AdminPackageItem) => {
+    if (!confirm(`Bạn có chắc muốn lưu trữ gói "${pkg.name}"? Gói này sẽ ngừng bán và chuyển vào mục Đã lưu trữ.`)) return;
+    try {
+      await adminApi.updatePackage(pkg.id, { status: 'ARCHIVED' });
+      showToast(`Đã lưu trữ gói "${pkg.name}" thành công!`);
+      await fetchPackages();
+    } catch (e: any) {
+      showToast('Lỗi lưu trữ gói: ' + (e?.response?.data?.message || e?.message || 'Thử lại sau'), true);
+    }
+  };
+
+  // Delete Archived Package
+  const handleDeletePackage = async (pkg: AdminPackageItem) => {
+    if (!confirm(`Bạn có chắc muốn XÓA VĨNH VIỄN gói "${pkg.name}"? Thao tác này không thể hoàn tác.`)) return;
+    try {
+      await adminApi.deletePackage(pkg.id);
+      showToast(`Đã xóa gói "${pkg.name}" thành công!`);
+      await fetchPackages();
+    } catch (e: any) {
+      const msg = e?.response?.data?.message || '';
+      showToast(
+        msg
+          ? `Lỗi xóa gói: ${msg}`
+          : 'Không thể xóa gói đã có giao dịch hoặc người đăng ký! Hãy giữ ở trạng thái Đã lưu trữ.',
+        true
+      );
+    }
+  };
+
   // Toggle Package Active/Inactive Status
   const handleTogglePackageStatus = async (pkg: AdminPackageItem) => {
     const nextStatus = pkg.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
@@ -882,15 +912,44 @@ export default function AdminOrders() {
                           </p>
                         </div>
 
-                        <div style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 16, marginTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                          <button
-                            type="button"
-                            className="btn small ghost"
-                            onClick={() => openEditPackageModal(pkg)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                          >
-                            <Icon n="edit" s={15} /> Sửa gói
-                          </button>
+                        <div style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 16, marginTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn small ghost"
+                              onClick={() => openEditPackageModal(pkg)}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                            >
+                              <Icon n="edit" s={15} /> Sửa gói
+                            </button>
+                            {!isArchived ? (
+                              <button
+                                type="button"
+                                className="btn small ghost"
+                                onClick={() => handleArchivePackage(pkg)}
+                                style={{ color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                              >
+                                <Icon n="lock" s={14} /> Lưu trữ
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn small redsoft"
+                                onClick={() => handleDeletePackage(pkg)}
+                                style={{
+                                  background: '#FEE2E2',
+                                  color: '#B91C1C',
+                                  border: '1px solid #FCA5A5',
+                                  fontWeight: 800,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                }}
+                              >
+                                <Icon n="x" s={14} /> Xóa gói
+                              </button>
+                            )}
+                          </div>
 
                           {!isArchived && (
                             <button

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { paymentApi, type SubscriptionPackage } from '../api';
 import './LandingPage.css';
 
 import viHeroImg from '../assets/landing/vi-hero.webp';
@@ -88,6 +89,19 @@ export default function LandingPage() {
   const [tiltJump, setTiltJump] = useState(false);
   const [, setMsgIdx] = useState(-1);
   const [showToTop, setShowToTop] = useState(false);
+  const [activePackages, setActivePackages] = useState<SubscriptionPackage[] | null>(null);
+
+  useEffect(() => {
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setActivePackages(active);
+      })
+      .catch(() => setActivePackages(null));
+  }, []);
 
   // Poke function
   const poke = useCallback(() => {
@@ -1031,61 +1045,75 @@ export default function LandingPage() {
                 </Link>
               </div>
 
-              <div className="price hot">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className="pname" style={{ color: 'var(--primary-dark)' }}>
-                    Premium
+              {(activePackages ?? [
+                {
+                  id: 1,
+                  code: 'PREMIUM_MONTHLY',
+                  name: 'Premium',
+                  price: 99000,
+                  durationDays: 30,
+                  description: 'Gói 30 ngày linh hoạt. Gia hạn theo nhu cầu, dùng trọn vẹn đến hết hạn đã trả.',
+                },
+              ]).map((pkg, idx) => {
+                const durationLabel = pkg.durationDays === 30 ? 'tháng' : `${pkg.durationDays} ngày`;
+                return (
+                  <div key={pkg.id} className="price hot">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <div className="pname" style={{ color: 'var(--primary-dark)' }}>
+                        {pkg.name}
+                      </div>
+                      {idx === 0 && <span className="pill level">Phổ biến nhất</span>}
+                    </div>
+                    <div className="amount">
+                      {Number(pkg.price || 0).toLocaleString('vi-VN')}đ<small> / {durationLabel}</small>
+                    </div>
+                    <p className="note">
+                      {pkg.description || `Gói ${pkg.durationDays} ngày linh hoạt. Gia hạn theo nhu cầu, dùng trọn vẹn đến hết hạn đã trả.`}
+                    </p>
+                    <ul>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Mở khóa toàn bộ 4.900+ từ Oxford A1–C1
+                      </li>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Gia sư Chat AI Vi không giới hạn
+                      </li>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Luyện nói chấm 5 tiêu chí AI không giới hạn
+                      </li>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Sửa ngữ pháp &amp; Giải thích từ AI không giới hạn
+                      </li>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Lộ trình AI cá nhân hóa theo điểm yếu không giới hạn
+                      </li>
+                      <li>
+                        <svg className="ic" viewBox="0 0 24 24">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                        Ưu tiên tài nguyên AI tốc độ cao &amp; PayOS tức thì
+                      </li>
+                    </ul>
+                    <Link className="btn" to={ctaLink} onClick={handleTransitionNavigate(ctaLink)}>
+                      Dùng {pkg.name} ngay
+                    </Link>
                   </div>
-                  <span className="pill level">Phổ biến nhất</span>
-                </div>
-                <div className="amount">
-                  99.000đ<small> / tháng</small>
-                </div>
-                <p className="note">
-                  Gói 30 ngày linh hoạt. Gia hạn theo nhu cầu, dùng trọn vẹn đến hết hạn đã trả.
-                </p>
-                <ul>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Mở khóa toàn bộ 4.900+ từ Oxford A1–C1
-                  </li>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Gia sư Chat AI Vi không giới hạn
-                  </li>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Luyện nói chấm 5 tiêu chí AI không giới hạn
-                  </li>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Sửa ngữ pháp &amp; Giải thích từ AI không giới hạn
-                  </li>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Lộ trình AI cá nhân hóa theo điểm yếu không giới hạn
-                  </li>
-                  <li>
-                    <svg className="ic" viewBox="0 0 24 24">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                    Ưu tiên tài nguyên AI tốc độ cao &amp; PayOS tức thì
-                  </li>
-                </ul>
-                <Link className="btn" to={ctaLink} onClick={handleTransitionNavigate(ctaLink)}>
-                  Dùng Premium ngay
-                </Link>
-              </div>
+                );
+              })}
             </div>
             <p className="pay-note">Giá niêm yết chính thức · Cổng thanh toán bảo mật PayOS.</p>
             <div className="payment-badges">

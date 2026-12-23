@@ -23,6 +23,7 @@ export default function Dashboard() {
   const [currentLevel, setCurrentLevel] = useState<string>('B1');
   const [favs, setFavs] = useState<Set<string>>(new Set());
   const [placementCompleted, setPlacementCompleted] = useState<boolean>(true);
+  const [placementChecked, setPlacementChecked] = useState<boolean>(false);
   const [err, setErr] = useState('');
   const nav = useNavigate();
 
@@ -73,7 +74,10 @@ export default function Dashboard() {
       Promise.allSettled([placementApi.getStatus(), personalizedApi.level()])
         .then(([placementRes, levelRes]) => {
           const placementData = placementRes.status === 'fulfilled' ? placementRes.value.data : null;
-          if (placementData) setPlacementCompleted(!!placementData.completed);
+          if (placementData) {
+            setPlacementCompleted(!!placementData.completed);
+            setPlacementChecked(true);
+          }
 
           const estimatedLvl = levelRes.status === 'fulfilled' ? levelRes.value.data : '';
           const placementLvl = placementData?.placementLevel || '';
@@ -112,6 +116,7 @@ export default function Dashboard() {
 
     const onPlacementUpdated = () => {
       setPlacementCompleted(true);
+      setPlacementChecked(true);
       loadCurrentLevelAndExplore();
     };
     window.addEventListener('vocab_placement_updated', onPlacementUpdated);
@@ -168,7 +173,17 @@ export default function Dashboard() {
             Chào buổi sáng, <b>{displayName}</b> 👋 — hôm nay mình chinh phục mục tiêu gì nè?
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {placementChecked && placementCompleted && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => nav('/placement')}
+              style={{ minHeight: 44, padding: '0 16px', fontSize: 13.5 }}
+            >
+              🎯 Làm lại kiểm tra trình độ
+            </button>
+          )}
           <button className="btn ghost" onClick={() => nav('/roadmap')} style={{ minHeight: 44, padding: '0 18px', fontSize: 14 }}>
             <Icon n="spark" s={16} /> Lộ trình AI
           </button>

@@ -8,7 +8,7 @@ import {
 } from '../../api';
 import { Icon } from '../../components/icons';
 import { motion, AnimatePresence } from 'motion/react';
-import { AnimatedCounter } from '../../motion';
+import { AnimatedCounter, staggerContainer, staggerItem } from '../../motion';
 
 type MainTab = 'copilot' | 'optimizer';
 
@@ -106,6 +106,7 @@ export default function AdminAiAssistant() {
     setSelectedFeatureFilter(feat);
     setSelectedStatusFilter(status);
     setLogsPage(0);
+    loadLogsData(timeRange, feat, status, 0);
   };
 
   const handleSendCopilotMessage = async (queryText?: string) => {
@@ -531,88 +532,204 @@ export default function AdminAiAssistant() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* Daily Trend Chart & Feature Breakdown */}
-          <div className="cols2">
-            <div className="card">
-              <div className="row">
-                <h2><span className="dot" />Xu hướng gọi AI &amp; Token</h2>
-                <span className="pill">{summary?.dailyTrend?.length || 7} ngày</span>
-              </div>
-              <div className="bars mt16">
-                {summary?.dailyTrend && summary.dailyTrend.length > 0 ? (
-                  summary.dailyTrend.map((d) => {
-                    const maxRequests = Math.max(...(summary?.dailyTrend?.map((item) => item.requests) || [1]), 1);
-                    const pct = Math.max(Math.round((d.requests / maxRequests) * 100), 12);
-                    return (
-                      <div key={d.date} className={'bar' + (pct > 70 ? ' hot' : '')}>
-                        <b>{d.requests}</b>
-                        <i style={{ height: `${pct}%` }} />
-                        <span>{d.date.substring(5)}</span>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <>
-                    <div className="bar"><b>142</b><i style={{ height: '35%' }} /><span>16/10</span></div>
-                    <div className="bar"><b>210</b><i style={{ height: '52%' }} /><span>17/10</span></div>
-                    <div className="bar"><b>198</b><i style={{ height: '48%' }} /><span>18/10</span></div>
-                    <div className="bar"><b>312</b><i style={{ height: '74%' }} /><span>19/10</span></div>
-                    <div className="bar"><b>285</b><i style={{ height: '68%' }} /><span>20/10</span></div>
-                    <div className="bar hot"><b>412</b><i style={{ height: '92%' }} /><span>21/10</span></div>
-                  </>
-                )}
-              </div>
-            </div>
+          {(() => {
+            const trend = summary?.dailyTrend || [];
+            const maxRequests = Math.max(...trend.map((item) => item.requests), 1);
+            const totalTrendRequests = trend.reduce((acc, item) => acc + (item.requests || 0), 0);
+            const peakDay = trend.reduce<(typeof trend)[number] | null>(
+              (best, item) => (!best || item.requests > best.requests ? item : best),
+              null
+            );
+            const formatShortDate = (iso: string) => {
+              const parts = iso.split('-');
+              return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso.substring(5);
+            };
+            const featureLabels: Record<string, string> = {
+              QUIZ_GEN: 'Tạo bài trắc nghiệm AI',
+              AI_TUTOR: 'Trò chuyện AI Tutor',
+              GRAMMAR_CHECK: 'Kiểm tra ngữ pháp',
+              SPEAKING_EVAL: 'Chấm điểm phát âm',
+              WORD_EXPLAIN: 'Giải thích từ vựng',
+              LISTENING_GEN: 'Tạo bài luyện nghe AI',
+              ROADMAP_GEN: 'Tạo lộ trình học AI',
+            };
+            const barColors = ['#1565C0', '#0EA5E9', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899'];
 
-            <div className="card">
-              <h2><span className="dot g" />Phân bổ lượng dùng theo tính năng</h2>
-              <div className="mt8">
-                {summary?.featureBreakdown && summary.featureBreakdown.length > 0 ? (
-                  summary.featureBreakdown.map((f) => (
-                    <div key={f.feature} style={{ padding: '8px 0' }}>
-                      <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
-                        <span>{f.displayName}</span>
-                        <span>{f.requestCount} lượt · {f.percentage}%</span>
-                      </div>
-                      <div className="progress">
-                        <i style={{ width: `${Math.min(f.percentage, 100)}%` }} />
-                      </div>
+            return (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
+                  gap: 18,
+                  alignItems: 'stretch',
+                }}
+              >
+                <div className="card" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <h2><span className="dot" />Xu hướng gọi AI &amp; Token</h2>
+                    <span className="pill">{trend.length || 7} ngày</span>
+                  </div>
+
+                  {trend.length > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: 16,
+                        flexWrap: 'wrap',
+                        marginTop: 10,
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        background: '#F8FAFC',
+                        fontSize: 12.5,
+                        color: 'var(--muted)',
+                      }}
+                    >
+                      <span>
+                        Tổng lượt: <b style={{ color: 'var(--ink)' }}>{totalTrendRequests.toLocaleString('vi-VN')}</b>
+                      </span>
+                      {peakDay && (
+                        <span>
+                          Cao điểm: <b style={{ color: '#1565C0' }}>{formatShortDate(peakDay.date)} ({peakDay.requests.toLocaleString('vi-VN')} lượt)</b>
+                        </span>
+                      )}
                     </div>
-                  ))
-                ) : (
-                  <>
-                    <div style={{ padding: '8px 0' }}>
-                      <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
-                        <span>Chấm bài nói (Whisper)</span>
-                        <span>41%</span>
-                      </div>
-                      <div className="progress"><i style={{ width: '41%' }} /></div>
+                  )}
+
+                  <div
+                    style={{
+                      overflowX: 'auto',
+                      marginTop: 14,
+                      paddingBottom: 6,
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                    }}
+                  >
+                    <div
+                      className="bars"
+                      style={{
+                        marginTop: 0,
+                        width: '100%',
+                        minWidth: trend.length > 10 ? `${trend.length * 42}px` : '100%',
+                        height: 210,
+                        gap: 6,
+                        alignItems: 'flex-end',
+                      }}
+                    >
+                      {trend.length > 0 ? (
+                        trend.map((d) => {
+                          const pct = Math.max(Math.round((d.requests / maxRequests) * 100), 6);
+                          const shortDate = formatShortDate(d.date);
+                          const tokenText = (d as any).tokens ? ` · ${Number((d as any).tokens).toLocaleString('vi-VN')} tokens` : '';
+                          return (
+                            <div
+                              key={d.date}
+                              className={'bar' + (pct > 70 ? ' hot' : '')}
+                              title={`${shortDate}: ${d.requests} lượt${tokenText}`}
+                              style={{ minWidth: 34, flex: 1 }}
+                            >
+                              <b style={{ fontSize: 11.5 }}>{d.requests}</b>
+                              <i style={{ height: `${pct}%`, minHeight: 8 }} />
+                              <span style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{shortDate}</span>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <>
+                          <div className="bar"><b style={{ fontSize: 11.5 }}>142</b><i style={{ height: '35%' }} /><span style={{ whiteSpace: 'nowrap' }}>16/10</span></div>
+                          <div className="bar"><b style={{ fontSize: 11.5 }}>210</b><i style={{ height: '52%' }} /><span style={{ whiteSpace: 'nowrap' }}>17/10</span></div>
+                          <div className="bar"><b style={{ fontSize: 11.5 }}>198</b><i style={{ height: '48%' }} /><span style={{ whiteSpace: 'nowrap' }}>18/10</span></div>
+                          <div className="bar"><b style={{ fontSize: 11.5 }}>312</b><i style={{ height: '74%' }} /><span style={{ whiteSpace: 'nowrap' }}>19/10</span></div>
+                          <div className="bar"><b style={{ fontSize: 11.5 }}>285</b><i style={{ height: '68%' }} /><span style={{ whiteSpace: 'nowrap' }}>20/10</span></div>
+                          <div className="bar hot"><b style={{ fontSize: 11.5 }}>412</b><i style={{ height: '92%' }} /><span style={{ whiteSpace: 'nowrap' }}>21/10</span></div>
+                        </>
+                      )}
                     </div>
-                    <div style={{ padding: '8px 0' }}>
-                      <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
-                        <span>Trò chuyện AI Tutor</span>
-                        <span>33%</span>
-                      </div>
-                      <div className="progress"><i style={{ width: '33%' }} /></div>
-                    </div>
-                    <div style={{ padding: '8px 0' }}>
-                      <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
-                        <span>Giải thích từ vựng</span>
-                        <span>16%</span>
-                      </div>
-                      <div className="progress"><i style={{ width: '16%' }} /></div>
-                    </div>
-                    <div style={{ padding: '8px 0' }}>
-                      <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
-                        <span>Kiểm tra ngữ pháp</span>
-                        <span>10%</span>
-                      </div>
-                      <div className="progress"><i style={{ width: '10%' }} /></div>
-                    </div>
-                  </>
-                )}
+                  </div>
+                </div>
+
+                <div className="card" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <h2><span className="dot g" />Phân bổ lượng dùng theo tính năng</h2>
+                    {summary?.featureBreakdown && summary.featureBreakdown.length > 0 && (
+                      <span className="pill">{summary.featureBreakdown.length} tính năng</span>
+                    )}
+                  </div>
+                  <div className="mt8" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {summary?.featureBreakdown && summary.featureBreakdown.length > 0 ? (
+                      summary.featureBreakdown.map((f, idx) => {
+                        const label = featureLabels[f.displayName] || featureLabels[f.feature] || f.displayName;
+                        const barColor = barColors[idx % barColors.length];
+                        return (
+                          <div
+                            key={f.feature}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 12,
+                              background: '#F8FAFC',
+                              border: '1px solid #F1F5F9',
+                            }}
+                          >
+                            <div
+                              className="row"
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: 700,
+                                marginBottom: 7,
+                                gap: 10,
+                                alignItems: 'center',
+                              }}
+                            >
+                              <span style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {label}
+                              </span>
+                              <span style={{ whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: 12.5, fontWeight: 800, flexShrink: 0 }}>
+                                {f.requestCount.toLocaleString('vi-VN')} lượt · {f.percentage}%
+                              </span>
+                            </div>
+                            <div className="progress" style={{ height: 8, background: '#E2E8F0' }}>
+                              <i style={{ width: `${Math.min(f.percentage, 100)}%`, background: barColor }} />
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <>
+                        <div style={{ padding: '8px 0' }}>
+                          <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
+                            <span>Chấm bài nói (Whisper)</span>
+                            <span>41%</span>
+                          </div>
+                          <div className="progress"><i style={{ width: '41%' }} /></div>
+                        </div>
+                        <div style={{ padding: '8px 0' }}>
+                          <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
+                            <span>Trò chuyện AI Tutor</span>
+                            <span>33%</span>
+                          </div>
+                          <div className="progress"><i style={{ width: '33%' }} /></div>
+                        </div>
+                        <div style={{ padding: '8px 0' }}>
+                          <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
+                            <span>Giải thích từ vựng</span>
+                            <span>16%</span>
+                          </div>
+                          <div className="progress"><i style={{ width: '16%' }} /></div>
+                        </div>
+                        <div style={{ padding: '8px 0' }}>
+                          <div className="row" style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
+                            <span>Kiểm tra ngữ pháp</span>
+                            <span>10%</span>
+                          </div>
+                          <div className="progress"><i style={{ width: '10%' }} /></div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* AI Optimizer Recommendations Banner */}
           <div className="herocard" style={{ background: 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)' }}>
@@ -667,6 +784,7 @@ export default function AdminAiAssistant() {
                   <option value="GRAMMAR_CHECK">Kiểm tra ngữ pháp</option>
                   <option value="VOCAB_EXPLAIN">Giải nghĩa từ vựng</option>
                   <option value="SPEAKING_FEEDBACK">Chấm điểm phát âm</option>
+                  <option value="QUIZ_GEN">Tạo bài trắc nghiệm AI</option>
                 </select>
 
                 <select
@@ -683,103 +801,104 @@ export default function AdminAiAssistant() {
               </div>
             </div>
 
-            <table className="atable">
-              <thead>
-                <tr>
-                  <th>Thời gian</th>
-                  <th>Người dùng</th>
-                  <th>Tính năng</th>
-                  <th>Model</th>
-                  <th style={{ textAlign: 'right' }}>In / Out</th>
-                  <th style={{ textAlign: 'right' }}>Tổng Token</th>
-                  <th style={{ textAlign: 'right' }}>Độ trễ</th>
-                  <th style={{ textAlign: 'right' }}>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingLogs ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="atable">
+                <thead>
                   <tr>
-                    <td colSpan={8} style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
-                      Đang tải nhật ký gọi AI...
-                    </td>
+                    <th>Thời gian</th>
+                    <th>Người dùng</th>
+                    <th>Tính năng</th>
+                    <th>Model</th>
+                    <th style={{ textAlign: 'right' }}>In / Out</th>
+                    <th style={{ textAlign: 'right' }}>Tổng Token</th>
+                    <th style={{ textAlign: 'right' }}>Độ trễ</th>
+                    <th style={{ textAlign: 'right' }}>Trạng thái</th>
                   </tr>
-                ) : logs.length > 0 ? (
-                  logs.map((log) => (
-                    <tr key={log.id}>
-                      <td style={{ color: 'var(--muted)', fontSize: 13.5 }}>
-                        {new Date(log.createdAt).toLocaleString('vi-VN')}
-                      </td>
-                      <td><b>{log.username}</b></td>
-                      <td>
-                        <span className="pill" style={{ fontSize: 11 }}>{log.feature}</span>
-                      </td>
-                      <td style={{ fontFamily: 'monospace', fontSize: 12.5, color: 'var(--muted)' }}>
-                        {log.model}
-                      </td>
-                      <td style={{ textAlign: 'right', color: 'var(--muted)', fontSize: 13 }}>
-                        {log.promptTokens} / {log.completionTokens}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 800 }}>
-                        {log.totalTokens.toLocaleString('vi-VN')}
-                      </td>
-                      <td style={{ textAlign: 'right', color: log.latencyMs > 2500 ? 'var(--yellow-dark)' : 'var(--green-dark)', fontWeight: 700 }}>
-                        {log.latencyMs}ms
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <span className={'pill ' + (log.status === 'SUCCESS' ? 'level' : 'redsoft')}>
-                          {log.status}
-                        </span>
+                </thead>
+                <motion.tbody
+                  key={`logs-page-${logsPage}-${selectedFeatureFilter}-${selectedStatusFilter}-${loadingLogs ? 'loading' : 'ready'}`}
+                  variants={staggerContainer}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  {loadingLogs ? (
+                    <tr>
+                      <td colSpan={8} style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+                        Đang tải nhật ký gọi AI...
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={8} style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
-                      Không có bản ghi yêu cầu nào phù hợp với bộ lọc
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  ) : logs.length > 0 ? (
+                    logs.map((log) => (
+                      <motion.tr key={log.id} variants={staggerItem}>
+                        <td style={{ color: 'var(--muted)', fontSize: 13.5, whiteSpace: 'nowrap' }}>
+                          {new Date(log.createdAt).toLocaleString('vi-VN')}
+                        </td>
+                        <td><b>{log.username}</b></td>
+                        <td>
+                          <span className="pill" style={{ fontSize: 11 }}>{log.feature}</span>
+                        </td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12.5, color: 'var(--muted)' }}>
+                          {log.model}
+                        </td>
+                        <td style={{ textAlign: 'right', color: 'var(--muted)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                          {log.promptTokens} / {log.completionTokens}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                          {log.totalTokens.toLocaleString('vi-VN')}
+                        </td>
+                        <td style={{ textAlign: 'right', color: log.latencyMs > 2500 ? 'var(--yellow-dark)' : 'var(--green-dark)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          {log.latencyMs}ms
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <span className={'pill ' + (log.status === 'SUCCESS' ? 'level' : 'redsoft')}>
+                            {log.status}
+                          </span>
+                        </td>
+                      </motion.tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={8} style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+                        Không có bản ghi yêu cầu nào phù hợp với bộ lọc
+                      </td>
+                    </tr>
+                  )}
+                </motion.tbody>
+              </table>
+            </div>
 
             {/* Pagination Controls */}
             {logsTotalPages > 1 && (
-              <div className="row" style={{ padding: '16px 10px 0', alignItems: 'center' }}>
-                <span className="sub">
-                  Trang <b>{logsPage + 1}</b> / <b>{logsTotalPages}</b>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 18 }}>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={logsPage <= 0 || loadingLogs}
+                  onClick={() => {
+                    const p = Math.max(0, logsPage - 1);
+                    setLogsPage(p);
+                    loadLogsData(timeRange, selectedFeatureFilter, selectedStatusFilter, p);
+                  }}
+                  style={{ fontWeight: 700, touchAction: 'manipulation' }}
+                >
+                  ◀ Trang trước
+                </button>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+                  Trang {logsPage + 1} / {logsTotalPages}
                 </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="pagebtn"
-                    disabled={logsPage <= 0}
-                    onClick={() => {
-                      const p = Math.max(0, logsPage - 1);
-                      setLogsPage(p);
-                      loadLogsData(timeRange, selectedFeatureFilter, selectedStatusFilter, p);
-                    }}
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    className="pagebtn on"
-                  >
-                    {logsPage + 1}
-                  </button>
-                  <button
-                    type="button"
-                    className="pagebtn"
-                    disabled={logsPage >= logsTotalPages - 1}
-                    onClick={() => {
-                      const p = logsPage + 1;
-                      setLogsPage(p);
-                      loadLogsData(timeRange, selectedFeatureFilter, selectedStatusFilter, p);
-                    }}
-                  >
-                    ›
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={logsPage >= logsTotalPages - 1 || loadingLogs}
+                  onClick={() => {
+                    const p = Math.min(logsTotalPages - 1, logsPage + 1);
+                    setLogsPage(p);
+                    loadLogsData(timeRange, selectedFeatureFilter, selectedStatusFilter, p);
+                  }}
+                  style={{ fontWeight: 700, touchAction: 'manipulation' }}
+                >
+                  Trang sau ▶
+                </button>
               </div>
             )}
           </div>

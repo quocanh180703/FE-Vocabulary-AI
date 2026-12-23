@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useUsage } from '../context/UsageContext';
 import { userApi, learnApi, paymentApi, errMsg, isSubscriptionActive } from '../api';
-import type { User, LearningStats } from '../api';
+import type { User, LearningStats, SubscriptionPackage } from '../api';
 import { Icon } from '../components/icons';
 import { motion, AnimatePresence } from 'motion/react';
 import { AnimatedProgressBar, AnimatedCounter, MotionCard } from '../motion';
@@ -31,6 +31,8 @@ export default function Profile() {
   const [profile, setProfile] = useState<User | null>(authUser);
   const [stats, setStats] = useState<LearningStats | null>(null);
   const [initiatingUpgrade, setInitiatingUpgrade] = useState<number | null>(null);
+  const [packages, setPackages] = useState<SubscriptionPackage[]>([]);
+  const [packagesLoading, setPackagesLoading] = useState(true);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
   const [unsubNotice, setUnsubNotice] = useState<string | null>(null);
   const isVipActive = isSubscriptionActive(subscription);
@@ -50,6 +52,20 @@ export default function Profile() {
   const [reminderBusy, setReminderBusy] = useState(false);
 
   useEffect(() => {
+    setPackagesLoading(true);
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setPackages(active);
+      })
+      .catch(() => setPackages([]))
+      .finally(() => setPackagesLoading(false));
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('unsubscribed') === 'true') {
       setUnsubNotice('Đã tắt nhận email nhắc học thành công. Bạn có thể bật lại bất cứ lúc nào trong mục Thông báo dưới đây.');
@@ -58,6 +74,20 @@ export default function Profile() {
       setUnsubNotice('Mã liên kết hủy nhắc không hợp lệ hoặc đã hết hạn.');
       window.history.replaceState({}, document.title, window.location.pathname);
     }
+  }, []);
+
+  useEffect(() => {
+    setPackagesLoading(true);
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setPackages(active);
+      })
+      .catch(() => setPackages([]))
+      .finally(() => setPackagesLoading(false));
   }, []);
 
   useEffect(() => {
@@ -99,12 +129,40 @@ export default function Profile() {
   const [avatarModalMsg, setAvatarModalMsg] = useState<{ text: string; type: 'ok' | 'err' } | null>(null);
 
   useEffect(() => {
+    setPackagesLoading(true);
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setPackages(active);
+      })
+      .catch(() => setPackages([]))
+      .finally(() => setPackagesLoading(false));
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (avatarPreviewUrl && avatarPreviewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(avatarPreviewUrl);
       }
     };
   }, [avatarPreviewUrl]);
+
+  useEffect(() => {
+    setPackagesLoading(true);
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setPackages(active);
+      })
+      .catch(() => setPackages([]))
+      .finally(() => setPackagesLoading(false));
+  }, []);
 
   useEffect(() => {
     if (showAvatarModal) {
@@ -138,6 +196,20 @@ export default function Profile() {
     }
   });
 
+
+  useEffect(() => {
+    setPackagesLoading(true);
+    paymentApi
+      .getPackages()
+      .then(({ data }) => {
+        const active = (Array.isArray(data) ? data : []).filter(
+          (p) => !p.status || p.status.toUpperCase() === 'ACTIVE'
+        );
+        setPackages(active);
+      })
+      .catch(() => setPackages([]))
+      .finally(() => setPackagesLoading(false));
+  }, []);
 
   useEffect(() => {
     userApi.me().then(({ data }) => {
@@ -632,83 +704,104 @@ export default function Profile() {
             </div>
           )}
 
-          <div className="pkg hot mt16">
-            <span
-              className="pill"
-              style={{
-                position: 'absolute',
-                top: -13,
-                right: 20,
-                background: 'var(--primary)',
-                color: '#fff',
-                fontWeight: 800,
-              }}
-            >
-              Được chọn nhiều nhất
-            </span>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <b style={{ fontSize: 18 }}>Gói Theo Tháng — Premium</b>
+          {packagesLoading ? (
+            <div className="pkg mt16" style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--muted)' }}>
+              Đang tải danh sách gói cước...
             </div>
-
-            <div className="price mt8">
-              99.000đ
-              <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 800 }}> / tháng</span>
+          ) : packages.length === 0 ? (
+            <div className="pkg mt16" style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--muted)' }}>
+              Hiện chưa có gói PRO nào đang mở bán.
             </div>
+          ) : (
+            packages.map((pkg, pkgIdx) => {
+              const durationLabel = pkg.durationDays === 30 ? 'tháng' : `${pkg.durationDays} ngày`;
+              return (
+                <div key={pkg.id} className="pkg hot mt16">
+                  {pkgIdx === 0 && (
+                    <span
+                      className="pill"
+                      style={{
+                        position: 'absolute',
+                        top: -13,
+                        right: 20,
+                        background: 'var(--primary)',
+                        color: '#fff',
+                        fontWeight: 800,
+                      }}
+                    >
+                      Được chọn nhiều nhất
+                    </span>
+                  )}
 
-            <ul>
-              <li>
-                <Icon n="check" s={17} />
-                Mở khóa toàn bộ 5.000+ từ Oxford A1–C1 &amp; AI Tutor
-              </li>
-              <li>
-                <Icon n="check" s={17} />
-                Lộ trình AI cá nhân hóa theo điểm yếu không giới hạn
-              </li>
-              <li>
-                <Icon n="check" s={17} />
-                Luyện nói và sửa phát âm AI không giới hạn
-              </li>
-              <li>
-                <Icon n="check" s={17} />
-                Chat Vi &amp; Sửa ngữ pháp chuyên sâu không giới hạn
-              </li>
-              <li>
-                <Icon n="check" s={17} />
-                Thanh toán an toàn qua PayOS · kích hoạt ngay lập tức
-              </li>
-            </ul>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                    <b style={{ fontSize: 18 }}>{pkg.name}</b>
+                  </div>
 
-            <button
-              type="button"
-              className="btn block mt16"
-              disabled={initiatingUpgrade !== null || isVipActive}
-              onClick={() => !isVipActive && handleUpgrade(1)}
-              title={isVipActive ? 'Gói PRO hiện tại vẫn còn hạn sử dụng' : 'Thanh toán qua PayOS'}
-              style={
-                isVipActive
-                  ? {
-                    background: '#CBD5E1',
-                    color: '#475569',
-                    boxShadow: 'none',
-                    cursor: 'not-allowed',
-                    opacity: 0.9,
-                  }
-                  : undefined
-              }
-            >
-              {initiatingUpgrade === 1
-                ? 'Đang kết nối PayOS...'
-                : isVipActive || hasPreviousSubscription
-                  ? 'Gia hạn thêm gói PRO'
-                  : 'Mua gói PRO'}
-            </button>
-            {isVipActive && (
-              <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: '#64748B', fontWeight: 600 }}>
-                Nút gia hạn sẽ mở khóa sau khi gói PRO hiện tại hết hạn.
-              </div>
-            )}
-          </div>
+                  <div className="price mt8">
+                    {Number(pkg.price || 0).toLocaleString('vi-VN')}đ
+                    <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 800 }}> / {durationLabel}</span>
+                  </div>
+
+                  {pkg.description && (
+                    <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>{pkg.description}</div>
+                  )}
+
+                  <ul>
+                    <li>
+                      <Icon n="check" s={17} />
+                      Mở khóa toàn bộ 5.000+ từ Oxford A1–C1 &amp; AI Tutor
+                    </li>
+                    <li>
+                      <Icon n="check" s={17} />
+                      Lộ trình AI cá nhân hóa theo điểm yếu không giới hạn
+                    </li>
+                    <li>
+                      <Icon n="check" s={17} />
+                      Luyện nói và sửa phát âm AI không giới hạn
+                    </li>
+                    <li>
+                      <Icon n="check" s={17} />
+                      Chat Vi &amp; Sửa ngữ pháp chuyên sâu không giới hạn
+                    </li>
+                    <li>
+                      <Icon n="check" s={17} />
+                      Thanh toán an toàn qua PayOS · kích hoạt ngay lập tức
+                    </li>
+                  </ul>
+
+                  <button
+                    type="button"
+                    className="btn block mt16"
+                    disabled={initiatingUpgrade !== null || isVipActive}
+                    onClick={() => !isVipActive && handleUpgrade(pkg.id)}
+                    title={isVipActive ? 'Gói PRO hiện tại vẫn còn hạn sử dụng' : 'Thanh toán qua PayOS'}
+                    style={
+                      isVipActive
+                        ? {
+                          background: '#CBD5E1',
+                          color: '#475569',
+                          boxShadow: 'none',
+                          cursor: 'not-allowed',
+                          opacity: 0.9,
+                        }
+                        : undefined
+                    }
+                  >
+                    {initiatingUpgrade === pkg.id
+                      ? 'Đang kết nối PayOS...'
+                      : isVipActive || hasPreviousSubscription
+                        ? 'Gia hạn thêm gói PRO'
+                        : 'Mua gói PRO'}
+                  </button>
+                  {isVipActive && (
+                    <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: '#64748B', fontWeight: 600 }}>
+                      Nút gia hạn sẽ mở khóa sau khi gói PRO hiện tại hết hạn.
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
 
           {upgradeNotice && <div className="error mt8">{upgradeNotice}</div>}
 
