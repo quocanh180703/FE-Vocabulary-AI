@@ -447,6 +447,7 @@ export default function Speaking() {
                 >
                   {historySessions.map((hs: any) => {
                     const score = hs.overallScore != null ? Math.round(Number(hs.overallScore)) : null;
+                    const isVoiceChat = Boolean(hs.description?.toLowerCase().includes('voice chat'));
                     return (
                       <motion.div
                         key={hs.id}
@@ -455,13 +456,30 @@ export default function Speaking() {
                         style={{ cursor: 'pointer' }}
                         onClick={() => nav('/speaking/result', { state: { sessionId: hs.id } })}
                       >
-                        <span className="tk" style={{ color: 'var(--primary)' }}>
-                          <Icon n="mic" s={18} />
+                        <span className="tk" style={{ color: isVoiceChat ? '#7C3AED' : 'var(--primary)', fontSize: isVoiceChat ? 18 : undefined }}>
+                          {isVoiceChat ? '💬' : <Icon n="mic" s={18} />}
                         </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
-                            {hs.topic}
-                          </b>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                              {hs.topic}
+                            </b>
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 800,
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                background: isVoiceChat ? '#F5F3FF' : '#EFF6FF',
+                                color: isVoiceChat ? '#6D28D9' : '#1D4ED8',
+                                border: `1px solid ${isVoiceChat ? '#DDD6FE' : '#BFDBFE'}`,
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {isVoiceChat ? '💬 Trò chuyện giọng nói AI' : '🎙️ Luyện nói & Chấm điểm'}
+                            </span>
+                          </div>
                           <div className="sub">
                             {hs.level} · {hs.createdAt ? new Date(hs.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'}
                           </div>

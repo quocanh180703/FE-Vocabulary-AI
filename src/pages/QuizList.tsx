@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { quizApi, personalizedApi, errMsg } from '../api';
@@ -1299,26 +1300,27 @@ export default function QuizList() {
       />
 
       {/* Action Confirmation Modal (Gửi duyệt, Rút yêu cầu, Ẩn bài) */}
-      {actionModal.isOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !actionSubmitting) {
-              setActionModal((prev) => ({ ...prev, isOpen: false }));
-            }
-          }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 99999,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(5px)',
-            WebkitBackdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-        >
+      {actionModal.isOpen &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !actionSubmitting) {
+                setActionModal((prev) => ({ ...prev, isOpen: false }));
+              }
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 99999,
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+          >
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1522,8 +1524,9 @@ export default function QuizList() {
               </button>
             </div>
           </motion.div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -472,24 +472,6 @@ export default function LandingPage() {
                   Đăng ký 1 phút bằng email
                 </span>
               </div>
-
-              {/* Hero Social Proof */}
-              <div className="hero-social-proof">
-                <div className="avatar-stack">
-                  <span className="av av-1">L</span>
-                  <span className="av av-2">M</span>
-                  <span className="av av-3">H</span>
-                  <span className="av av-4">T</span>
-                  <span className="av av-more">+5k</span>
-                </div>
-                <div className="proof-text">
-                  <div className="stars">
-                    <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
-                    <b>4.9/5</b>
-                  </div>
-                  <p>từ hơn <strong>5.000+</strong> người học trên toàn quốc</p>
-                </div>
-              </div>
             </div>
 
             {/* Sân khấu tương tác Vi */}

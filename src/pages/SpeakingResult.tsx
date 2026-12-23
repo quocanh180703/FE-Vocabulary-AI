@@ -1,11 +1,64 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { speakApi, errMsg } from '../api';
-import type { SessionDetail, AttemptDetail } from '../api';
+import { speakApi, wordApi, errMsg } from '../api';
+import type { SessionDetail, AttemptDetail, VoiceChatNewWord } from '../api';
 import { Icon } from '../components/icons';
 import { AnimatedProgressBar, AnimatedCounter, MotionCard } from '../motion';
 import viAvatar from '../assets/vi-3d.webp';
+import '../components/VoiceChatPanel.css';
+
+function getVoiceScoreTier(score: number) {
+  if (score >= 90) {
+    return {
+      label: 'Xuất sắc',
+      color: '#059669',
+      bg: '#ecfdf5',
+      border: '#a7f3d0',
+      strokeColor: '#10b981',
+      icon: '🏆',
+    };
+  }
+  if (score >= 80) {
+    return {
+      label: 'Rất tốt',
+      color: '#1d4ed8',
+      bg: '#eff6ff',
+      border: '#bfdbfe',
+      strokeColor: '#2563eb',
+      icon: '🌟',
+    };
+  }
+  if (score >= 65) {
+    return {
+      label: 'Khá tốt',
+      color: '#d97706',
+      bg: '#fffbeb',
+      border: '#fde68a',
+      strokeColor: '#f59e0b',
+      icon: '👍',
+    };
+  }
+  return {
+    label: 'Cần cố gắng',
+    color: '#7c3aed',
+    bg: '#f5f3ff',
+    border: '#ddd6fe',
+    strokeColor: '#8b5cf6',
+    icon: '💪',
+  };
+}
+
+function parseVoiceNewWords(val: any): VoiceChatNewWord[] {
+  if (!val) return [];
+  try {
+    const arr = typeof val === 'string' ? JSON.parse(val) : val;
+    if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === 'object' && arr[0]?.word) {
+      return arr;
+    }
+  } catch {}
+  return [];
+}
 
 function parseList(val: any): string[] {
   if (!val) return [];
@@ -59,6 +112,7 @@ export default function SpeakingResult() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioErr, setAudioErr] = useState('');
+  const [savedVoiceWords, setSavedVoiceWords] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (audioUrl) {
@@ -184,6 +238,227 @@ export default function SpeakingResult() {
   const weaknesses = parseList(fb.weaknesses || state?.latestResult?.feedback?.weaknesses);
   const suggestions = parseList(fb.suggestions || state?.latestResult?.feedback?.suggestions);
   const corrections = parseCorrections(fb.corrections || state?.latestResult?.feedback?.corrections);
+
+  const isVoiceChatSession = Boolean((d as any).description?.toLowerCase().includes('voice chat'));
+
+  if (isVoiceChatSession) {
+    const tier = getVoiceScoreTier(overallScore);
+    const extractCriterionComment = (prefix: string) => {
+      const found = suggestions.find((s) => s.toLowerCase().startsWith(prefix.toLowerCase()));
+      return found ? found.slice(prefix.length).trim() : '';
+    };
+    const voiceCriteria = [
+      { key: 'grammar', name: 'Ngữ pháp (Grammar)', icon: '📘', score: grammarScore, comment: extractCriterionComment('Ngữ pháp:') },
+      { key: 'vocabulary', name: 'Từ vựng (Vocabulary)', icon: '✨', score: vocabularyScore, comment: extractCriterionComment('Từ vựng:') },
+      { key: 'fluency', name: 'Trôi chảy (Fluency)', icon: '⚡', score: fluencyScore, comment: extractCriterionComment('Trôi chảy:') },
+      { key: 'content', name: 'Nội dung (Content)', icon: '🎯', score: contentScore, comment: extractCriterionComment('Nội dung:') },
+      { key: 'pronunciation', name: 'Phát âm (Pronunciation)', icon: '🔊', score: pronunciationScore, comment: extractCriterionComment('Phát âm:'), estimated: true },
+    ];
+    const voiceNewWords = parseVoiceNewWords(fb.strengths);
+    const turnCount = transcript
+      ? String(transcript)
+          .split(/\n|(?=- )/)
+          .map((t: string) => t.trim())
+          .filter(Boolean).length
+      : 0;
+
+    return (
+      <div className="content" style={{ maxWidth: 920 }}>
+        <div className="voice-result-card">
+          <div className="voice-result-header">
+            <div>
+              <div className="voice-result-tag">
+                <Icon n="spark" s={14} />
+                <span>ĐÁNH GIÁ PHẢN XẠ NÓI CÙNG VI</span>
+              </div>
+              <h2 className="voice-result-title">Kết quả trò chuyện cùng Vi</h2>
+              <div className="voice-result-sub">
+                Chủ đề: <b>{d.topic}</b> · Trình độ: <b>{d.level}</b>
+                {turnCount > 0 && <> · <b>{turnCount} lượt đối thoại</b></>}
+              </div>
+            </div>
+            <div
+              className="voice-result-tier-pill"
+              style={{ background: tier.bg, color: tier.color, borderColor: tier.border }}
+            >
+              <span style={{ fontSize: '16px' }}>{tier.icon}</span>
+              <span style={{ fontWeight: 800 }}>{tier.label}</span>
+            </div>
+          </div>
+
+          <div className="voice-result-hero">
+            <div className="voice-result-dial-wrap">
+              <svg
+                className="voice-result-dial-svg"
+                width={120}
+                height={120}
+                viewBox="0 0 120 120"
+                style={{ width: 120, height: 120, display: 'block' }}
+              >
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="48"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="9"
+                  className="voice-dial-track"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="48"
+                  fill="none"
+                  stroke={tier.strokeColor}
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  className="voice-dial-progress"
+                  strokeDasharray={301.6}
+                  strokeDashoffset={301.6 - (301.6 * Math.min(overallScore, 100)) / 100}
+                  transform="rotate(-90 60 60)"
+                />
+              </svg>
+              <div className="voice-result-dial-text">
+                <div className="voice-result-dial-num">{overallScore}</div>
+                <div className="voice-result-dial-max">/ 100</div>
+                <div className="voice-result-dial-lbl">Tổng điểm</div>
+              </div>
+            </div>
+
+            <div className="voice-result-summary-box">
+              <div className="voice-result-summary-head">
+                <img
+                  src={viAvatar}
+                  alt="Vi"
+                  className="voice-result-summary-avatar"
+                  style={{ width: 34, height: 34, minWidth: 34, minHeight: 34, maxWidth: 34, maxHeight: 34, borderRadius: '50%', objectFit: 'cover' }}
+                />
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '14.5px', color: '#1e293b' }}>Nhận xét từ trợ lý Vi</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>Đánh giá phản xạ &amp; độ tự nhiên theo khung CEFR</div>
+                </div>
+              </div>
+              <div className="voice-result-summary-content">{generalFeedback}</div>
+            </div>
+          </div>
+
+          <div className="voice-result-section">
+            <div className="voice-result-section-title">
+              <Icon n="check" s={18} />
+              <span>Chi tiết 5 tiêu chí đánh giá phản xạ</span>
+            </div>
+
+            <div className="voice-criteria-grid">
+              {voiceCriteria.map((crit, idx) => {
+                const isLast = idx === 4;
+                const sc = Math.round(crit.score);
+                const color = sc >= 85 ? '#10b981' : sc >= 70 ? '#2563eb' : '#f59e0b';
+                return (
+                  <div key={crit.key} className={`voice-crit-card ${isLast ? 'full-span' : ''}`}>
+                    <div className="voice-crit-top">
+                      <div className="voice-crit-label">
+                        <span className="voice-crit-icon">{crit.icon}</span>
+                        <span className="voice-crit-name">{crit.name}</span>
+                        {crit.estimated && (
+                          <span className="voice-crit-pill-warn" title="Được ước lượng dựa trên bản ghi chuyển hóa văn bản">
+                            Ước lượng từ văn bản
+                          </span>
+                        )}
+                      </div>
+                      <div className="voice-crit-score" style={{ color }}>
+                        {sc} <span style={{ fontSize: '12px', color: '#94a3b8' }}>/ 100</span>
+                      </div>
+                    </div>
+
+                    <div className="voice-crit-bar-track">
+                      <div
+                        className="voice-crit-bar-fill"
+                        style={{ width: `${Math.min(sc, 100)}%`, backgroundColor: color }}
+                      />
+                    </div>
+
+                    <div className="voice-crit-comment">
+                      {crit.comment || 'Chưa có nhận xét chi tiết cho tiêu chí này.'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {voiceNewWords.length > 0 && (
+            <div className="voice-result-section">
+              <div className="voice-result-section-title">
+                <Icon n="spark" s={18} />
+                <span>Từ vựng gợi ý thêm từ hội thoại ({voiceNewWords.length} từ)</span>
+              </div>
+              <div className="voice-vocab-grid">
+                {voiceNewWords.map((w, idx) => {
+                  const isSaved = w.wordId ? savedVoiceWords.has(w.wordId) : false;
+                  return (
+                    <div key={idx} className="voice-vocab-card">
+                      <div className="voice-vocab-info">
+                        <div className="voice-vocab-main">
+                          <span className="voice-vocab-word">{w.word}</span>
+                          <span className="voice-vocab-dot">·</span>
+                          <span className="voice-vocab-meaning">{w.meaning}</span>
+                        </div>
+                        {w.example && (
+                          <div className="voice-vocab-example" title={w.example}>
+                            &ldquo;{w.example}&rdquo;
+                          </div>
+                        )}
+                      </div>
+                      <div className="voice-vocab-action">
+                        {w.inDictionary && w.wordId ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!w.wordId || isSaved) return;
+                              try {
+                                await wordApi.favorite(w.wordId);
+                                setSavedVoiceWords((prev) => new Set(prev).add(w.wordId!));
+                              } catch {}
+                            }}
+                            disabled={isSaved}
+                            className={`voice-save-btn ${isSaved ? 'saved' : ''}`}
+                          >
+                            {isSaved ? '✓ Đã lưu' : '+ Lưu từ'}
+                          </button>
+                        ) : (
+                          <span className="voice-vocab-empty-tag" title="Từ này chưa có trong kho từ điển hệ thống">
+                            Chưa có trong kho
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {transcript && (
+            <div className="voice-result-section">
+              <div className="voice-result-section-title">
+                <Icon n="mic" s={18} />
+                <span>Nội dung bạn đã nói</span>
+              </div>
+              <div style={{ padding: '12px 16px', background: '#F8FAFC', borderRadius: 12, border: '1px solid #E2E8F0', fontSize: 14.5, lineHeight: 1.65, color: '#334155' }}>
+                {transcript}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>
+            <button type="button" className="btn ghost" onClick={() => nav('/speaking')}>
+              ← Quay lại Luyện nói
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // SVG circular score ring: radius=74 -> circumference = 2*pi*74 ≈ 465
   const circumference = 465;

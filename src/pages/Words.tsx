@@ -1146,7 +1146,7 @@ export default function Words() {
                     disabled={modalSubmitting}
                     style={{ width: '100%' }}
                   >
-                    {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((lvl) => (
+                    {['A1', 'A2', 'B1', 'B2', 'C1'].map((lvl) => (
                       <option key={lvl} value={lvl}>
                         {lvl}
                       </option>
